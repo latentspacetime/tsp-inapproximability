@@ -4,7 +4,7 @@
 
 | Case | Trap Class | Mutation | Primary (`Python -I -O` / `Lean 4`) rc | Primary Diagnostic | Secondary (`Rust`) rc | Secondary Diagnostic | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `CONTROL_105_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 5 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 1406 ms!` | `0` | `ALL 5 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 30 ms!` | **PASS** |
+| `CONTROL_105_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 5 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 1369 ms!` | `0` | `ALL 5 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 29 ms!` | **PASS** |
 | `CONTROL_66_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 4 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 11 ms!` | `0` | `ALL 4 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 1 ms!` | **PASS** |
 | `T1_drop_box` | Claim-Binding/Coverage | Drop box 0 (quadtree coverage gap) | `1` | `RuntimeError: VERIFICATION FAILED: Uncovered dyadic box at depth 12: (Fraction(7, 8), Frac` | `101` | `Uncovered dyadic box at depth 12` | **REJECTED (OK)** |
 | `T2_corrupt_UA0` | Arithmetic-Soundness | Corrupt box 10 UA0 = 99/1 (Phi > -1/100) | `1` | `RuntimeError: VERIFICATION FAILED: Box 10 corner (1/2,7/8) failed: phi_hi > -1/100` | `101` | `Box 10 failed: phi_hi = 24942392714673042` | **REJECTED (OK)** |

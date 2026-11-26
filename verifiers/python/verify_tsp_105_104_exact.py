@@ -24,7 +24,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
-DEFAULT_CERT_PATH = Path(__file__).resolve().parent / "cert_tsp_105_104.json"
+DEFAULT_CERT_PATH = Path(__file__).resolve().parent.parent.parent / "certificates" / "cert_tsp_105_104.json"
 
 
 def expected_is_A() -> list[bool]:
@@ -408,6 +408,7 @@ def main() -> None:
     require(delta0 == Fraction(1, 100), f"Expected delta0=1/100, got {delta0}")
     require(upper_sum == Fraction(25, 14), f"Expected upper_sum=25/14, got {upper_sum}")
     require(margin == Fraction(-1, 100), f"Certificate margin mismatch: expected -1/100, got {margin}")
+    require(int(cert["n_boxes"]) == len(cert["boxes"]), f"n_boxes mismatch: {cert.get('n_boxes')} != {len(cert['boxes'])}")
     boxes_set = {tuple(Fraction(s) for s in b["box"]) for b in cert["boxes"]}
     require(len(boxes_set) > 0 and len(boxes_set) == len(cert["boxes"]), "Duplicate or empty boxes")
 

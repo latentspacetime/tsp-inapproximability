@@ -35,8 +35,12 @@ def fmt_pair(q: Fraction) -> str:
 
 
 def build_lean_check_source(j105: dict, j66: dict) -> str:
+    require(int(j105["n_boxes"]) == len(j105["boxes"]) == 72, f"Expected n_boxes==len==72, got {j105.get('n_boxes')} / {len(j105['boxes'])}")
     rows105: list[str] = []
-    for b in j105["boxes"]:
+    for idx, b in enumerate(j105["boxes"]):
+        require(isinstance(b["box"], list) and len(b["box"]) == 4, f"Box {idx}: expected 4 bounds, got {len(b['box'])}")
+        require(isinstance(b["v0"], list) and len(b["v0"]) == 4, f"Box {idx}: expected len(v0)==4, got {len(b['v0'])}")
+        require(isinstance(b["v1"], list) and len(b["v1"]) == 4, f"Box {idx}: expected len(v1)==4, got {len(b['v1'])}")
         vals = (
             [Fraction(x) for x in b["box"]]
             + [Fraction(b[k]) for k in ("E", "C", "UA0", "UB0", "UA1", "UB1")]
@@ -45,10 +49,12 @@ def build_lean_check_source(j105: dict, j66: dict) -> str:
         )
         require(len(vals) == 18, f"Expected 18 fields per Metric box, got {len(vals)}")
         rows105.append("  [" + ", ".join(fmt_pair(v) for v in vals) + "]")
-    require(len(rows105) == 72, f"Expected 72 Metric boxes, got {len(rows105)}")
 
+    require(int(j66["n_intervals"]) == len(j66["intervals"]) == 10, f"Expected n_intervals==len==10, got {j66.get('n_intervals')} / {len(j66['intervals'])}")
     rows66: list[str] = []
-    for it in j66["intervals"]:
+    for idx, it in enumerate(j66["intervals"]):
+        require(isinstance(it["interval"], list) and len(it["interval"]) == 2, f"Interval {idx}: expected 2 endpoints, got {len(it['interval'])}")
+        require(isinstance(it["v"], list) and len(it["v"]) == 4, f"Interval {idx}: expected len(v)==4, got {len(it['v'])}")
         vals = (
             [Fraction(x) for x in it["interval"]]
             + [Fraction(it[k]) for k in ("E", "C", "U")]
@@ -56,7 +62,6 @@ def build_lean_check_source(j105: dict, j66: dict) -> str:
         )
         require(len(vals) == 9, f"Expected 9 fields per ATSP interval, got {len(vals)}")
         rows66.append("  [" + ", ".join(fmt_pair(v) for v in vals) + "]")
-    require(len(rows66) == 10, f"Expected 10 ATSP intervals, got {len(rows66)}")
 
     return (
         "import TspPhase3.CertData105\n"
@@ -86,7 +91,15 @@ def main() -> None:
     env = os.environ.copy()
     env["PATH"] = str(Path.home() / ".elan" / "bin") + ":" + env.get("PATH", "")
     lean_dir = REPO / "lean_kernel"
-    # Ensure CertData oleans exist if run before lean_kernel build
+    # Ensure CertData oleans are fresh before checking (no-op if already built).
+    bld = subprocess.run(
+        ["lake", "build", "TspPhase3.CertData105", "TspPhase3.CertDataAtsp66"],
+        cwd=str(lean_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    require(bld.returncode == 0, f"lake build CertData failed:\n{bld.stdout}\n{bld.stderr}")
     p = subprocess.run(
         ["lake", "env", "lean", "--stdin"],
         cwd=str(lean_dir),
@@ -95,16 +108,6 @@ def main() -> None:
         capture_output=True,
         text=True,
     )
-    if p.returncode != 0 and "unknown package" in (p.stdout + p.stderr).lower() or "object file" in (p.stdout + p.stderr).lower():
-        subprocess.run(["lake", "build", "TspPhase3.CertData105", "TspPhase3.CertDataAtsp66"], cwd=str(lean_dir), env=env, check=True)
-        p = subprocess.run(
-            ["lake", "env", "lean", "--stdin"],
-            cwd=str(lean_dir),
-            input=lean_src,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
     require(p.returncode == 0, f"Named-field Lean kernel check failed:\n{p.stdout}\n{p.stderr}")
     print("MECHANICAL NAMED-FIELD JSON==LEAN CHECK PASSED: 1296/1296 metric rationals and 90/90 ATSP rationals verified by Lean 4 kernel (`by decide`)!")
 

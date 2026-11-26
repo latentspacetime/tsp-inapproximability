@@ -259,6 +259,7 @@ struct CertFile {
     delta0: String,
     upper_x: String,
     margin: String,
+    n_intervals: usize,
     intervals: Vec<IvCert>,
 }
 
@@ -496,6 +497,7 @@ fn main() {
     assert_eq!(delta0, Rat::new(1, 100), "delta0 mismatch");
     assert_eq!(upper_x, Rat::new(9, 10), "upper_x mismatch");
     assert_eq!(margin, Rat::new(-1, 100), "Certificate margin mismatch: expected -1/100");
+    assert_eq!(cert.n_intervals, cert.intervals.len(), "n_intervals count mismatch");
 
     let mut ivs: Vec<(Rat, Rat)> = cert.intervals.iter().map(|it| (Rat::parse(&it.interval[0]), Rat::parse(&it.interval[1]))).collect();
     ivs.sort_by(|a, b| {

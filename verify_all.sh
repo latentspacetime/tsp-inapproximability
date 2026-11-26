@@ -18,11 +18,11 @@ trap 'rm -rf "$TMP_CARGO"' EXIT
 (cd "$REPO_ROOT/verifiers/rust/tsp_105_104" && CARGO_HOME="$TMP_CARGO" cargo build --release --locked --offline && ./target/release/verify_tsp_105_104 "$REPO_ROOT/certificates/cert_tsp_105_104.json")
 (cd "$REPO_ROOT/verifiers/rust/atsp_66_65" && CARGO_HOME="$TMP_CARGO" cargo build --release --locked --offline && ./target/release/verify_atsp_66_65 "$REPO_ROOT/certificates/cert_atsp_66_65.json")
 
-echo "=== [3/6] Mechanical JSON == Lean CertData equality check ==="
-python3 -I -O "$REPO_ROOT/scripts/check_json_lean_eq.py"
-
-echo "=== [4/6] Lean 4 zero-dependency finite-certificate build (lean_kernel/) ==="
+echo "=== [3/6] Lean 4 zero-dependency finite-certificate build (lean_kernel/) ==="
 (cd "$REPO_ROOT/lean_kernel" && lake clean TspPhase3 && lake build)
+
+echo "=== [4/6] Mechanical JSON == Lean named-field kernel equality check ==="
+python3 -I -O "$REPO_ROOT/scripts/check_json_lean_eq.py"
 
 echo "=== [5/6] Lean 4 + Mathlib formalization cold build (lean_mathlib/, Mathlib cache preserved) ==="
 (cd "$REPO_ROOT/lean_mathlib" && lake clean MathForgeTsp && lake build)

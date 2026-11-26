@@ -50,7 +50,7 @@ def run_cmd(cmd: list[str], cwd: Path | None = None, stdin_text: str | None = No
 
 def make_105_traps(orig: dict) -> list[tuple[str, str, str, dict, str, str]]:
     traps = []
-    c1 = copy.deepcopy(orig); c1["boxes"].pop(0)
+    c1 = copy.deepcopy(orig); c1["boxes"].pop(0); c1["n_boxes"] -= 1
     traps.append(("T1_drop_box", "Claim-Binding/Coverage", "Drop box 0 (quadtree coverage gap)", c1, r"Uncovered dyadic box", r"Uncovered dyadic box"))
     c2 = copy.deepcopy(orig); c2["boxes"][10]["UA0"] = "99/1"
     traps.append(("T2_corrupt_UA0", "Arithmetic-Soundness", "Corrupt box 10 UA0 = 99/1 (Phi > -1/100)", c2, r"Box 10 corner .* failed: phi_hi > -1/100", r"Box 10 failed: phi_hi ="))
@@ -71,7 +71,7 @@ def make_105_traps(orig: dict) -> list[tuple[str, str, str, dict, str, str]]:
 
 def make_66_traps(orig: dict) -> list[tuple[str, str, str, dict, str, str]]:
     traps = []
-    c1 = copy.deepcopy(orig); c1["intervals"].pop(4)
+    c1 = copy.deepcopy(orig); c1["intervals"].pop(4); c1["n_intervals"] -= 1
     traps.append(("A1_drop_interval", "Claim-Binding/Coverage", "Drop interval 4 (1D coverage gap)", c1, r"Gap between", r"Interval coverage gap"))
     c2 = copy.deepcopy(orig); c2["intervals"][0]["E"] = "1/2"; c2["intervals"][0]["C"] = "3/1"
     traps.append(("A2_violate_EC", "Claim-Binding/Schema", "Set interval 0 E=1/2, C=3/1 (E*C > 1)", c2, r"Interval 0: bad E,C", r"Interval 0: E\*C > 1"))

@@ -330,6 +330,7 @@ struct CertFile {
     delta0: String,
     upper_sum: String,
     margin: String,
+    n_boxes: usize,
     boxes: Vec<BoxCert>,
 }
 
@@ -658,6 +659,7 @@ fn main() {
     assert_eq!(delta0, Rat::new(1, 100), "delta0 mismatch");
     assert_eq!(upper_sum, Rat::new(25, 14), "upper_sum mismatch");
     assert_eq!(margin, Rat::new(-1, 100), "Certificate margin mismatch: expected -1/100");
+    assert_eq!(cert.n_boxes, cert.boxes.len(), "n_boxes count mismatch");
     let boxes_set: HashSet<[Rat; 4]> = cert.boxes.iter().map(|b| [
         Rat::parse(&b.bounds[0]), Rat::parse(&b.bounds[1]),
         Rat::parse(&b.bounds[2]), Rat::parse(&b.bounds[3]),

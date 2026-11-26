@@ -12,7 +12,7 @@
 | Super-block `T_metric` (`[10,9,9]`) & `T_atsp` (`[5]`) | Sec. 2.1–2.2, Sec. 4 | `MathForgeTsp.T_metric_superblock`, `MathForgeTsp.T_atsp_block` | Exact `seg10A` (`{0,1,8,9}`), `seg9A` (`{0,1,4,7,8}`), and `5`-checker ATSP block. |
 | Exponent functions `Phi_block(x_A, x_B)`, `Phi_atsp(x)` | Sec. 2.2 (`Phi_block`), Sec. 4 (`Phi`) | `MathForgeTsp.Phi_block`, `MathForgeTsp.Phi_atsp` | Exact algebraic match (constant-parameter convex functions of `(x_A, x_B)` and `x`). |
 | Bi-cycle graph `(V_0, V_1, C, Ch, pi)` & cut `S` | Sec. 2.1, Lemma 2.1, Thm 4.1 | `MathForgeTsp.BiCycleGraph L` on `Bool × ZMod L` with `Finset` cuts `S` | Concrete finite graph with contact indicator `isContact` and matching involution `pi`. |
-| 3-edge-path subdivision graph `G'` | Sec. 3 (`Theorem 1.1(2)`) | `MathForgeTsp.subdivGraph (G : ForcedMultigraph V Ef) : SimpleGraph (SubdivVert V Ef)` | Exact simple unweighted graph with disjoint internal vertices `midA e`, `midB e` per forced edge `e : Ef`. |
+| 3-edge-path subdivision graph `G'` | Sec. 3 (`Theorem 1.1(3)`) | `MathForgeTsp.subdivGraph (G : ForcedMultigraph V Ef) : SimpleGraph (SubdivVert V Ef)` | Exact simple unweighted graph with disjoint internal vertices `midA e`, `midB e` per forced edge `e : Ef`. |
 | Vertex-duplication metric on `V ∪ {t}` | Sec. 3 (`Corollary 3.3`) | `MathForgeTsp.dupDist` / `dupMetricSpace` on `Option V` (`none` = terminal `t`) | Exact match for `0 < eta <= 2 * min_{u ≠ v} d(v, u)` and `|V| >= 2`; orientation of cycle fixes unique `v`-to-`t` path (`HamCycle V v ≃ HamPath V v`), giving 2-to-1 undirected correspondence for `|V| >= 3`. |
 
 ## 2. Exported Theorem Side-by-Side Comparison

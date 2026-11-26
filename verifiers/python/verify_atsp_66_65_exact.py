@@ -18,7 +18,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
-DEFAULT_CERT_PATH = Path(__file__).resolve().parent / "cert_atsp_66_65.json"
+DEFAULT_CERT_PATH = Path(__file__).resolve().parent.parent.parent / "certificates" / "cert_atsp_66_65.json"
 
 
 def require(cond: bool, msg: str) -> None:
@@ -218,6 +218,7 @@ def main() -> None:
     margin = Fraction(cert["margin"])
     require(delta0 == Fraction(1, 100) and upper_x == Fraction(9, 10), "Bad domain")
     require(margin == Fraction(-1, 100), f"Certificate margin mismatch: expected -1/100, got {margin}")
+    require(int(cert["n_intervals"]) == len(cert["intervals"]), f"n_intervals mismatch: {cert.get('n_intervals')} != {len(cert['intervals'])}")
 
     ivs = [(Fraction(it["interval"][0]), Fraction(it["interval"][1])) for it in cert["intervals"]]
     n_iv = check_1d_coverage(ivs, delta0, upper_x)
