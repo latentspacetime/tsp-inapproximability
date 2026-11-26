@@ -1,0 +1,11 @@
+{
+  "process": {
+    "compiler": "pdflatex"
+  },
+  "sources": [
+    {
+      "filename": "paper_tsp.tex",
+      "usage": "toplevel"
+    }
+  ]
+}

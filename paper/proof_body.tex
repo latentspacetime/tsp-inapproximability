@@ -1,0 +1,274 @@
+\begin{abstract}
+We establish three unconditional NP-hardness of approximation records for Traveling Salesman problems, together with a folklore corollary for specified-endpoint Metric Path TSP, backed by pure Python exact-rational verifiers, Rust checked-\texttt{u128}/\texttt{i128} directed-rounding verifiers, a zero-dependency Lean~4 finite-certificate suite (\texttt{lean\_kernel/}, zero \texttt{sorry}, zero \texttt{native\_decide}), and a Lean~4 plus Mathlib formalization (\texttt{lean\_mathlib/}, 62 exported theorems) covering the real-analysis log/entropy/transfer-matrix/Laurent bridges, concrete finite bi-cycle minimal-cut pruning, Graphic 3-edge-path subdivision lift, and Metric Path TSP vertex duplication:
+\begin{enumerate}
+  \item \textbf{Asymmetric TSP ($\frac{66}{65} - \delta \approx 1.015385 - \delta$):} Refining the checker tour-to-assignment rule of Karpinski, Lampis, and Schmied~\cite{karpinski2015new} to \emph{strict honesty} with edge-indicator cycle attribution closes a latent multiplicity-$2$ gap at higher matching weight and upgrades their untouched directed gadgets to weighted $\Hybrid$ ($I_2^{=} + 3I_2^{\neq} + I_3$). A certified $\tau = 5$ uniform bi-wheel amplifier ($10$ exact-rational $1\text{D}$ intervals plus exact $U^2 = x$ entropy cancellation on the small strip) breaks the 2013/2015 $\frac{75}{74}$ ATSP record~\cite{karpinski2015new} by $+13.85\%$ in excess above~$1$.
+  \item \textbf{Symmetric Metric TSP ($\frac{105}{104} - \delta \approx 1.009615 - \delta$):} Improves the published state of the art of $\frac{111}{110} - \delta$ (Nagda, Raghavan, and Thakurta~\cite{nagda2026reinforced}, \texttt{arXiv:2509.18057v7}) by $+5.77\%$ in excess above~$1$ via a periodic two-stratum $[10, 9, 9]$ bi-cycle amplifier of average checker density $\tau = \frac{28}{3}$ ($72$ exact-rational dyadic boxes) paired with a self-contained hub-inclusive soundness proof replacing the incomplete special-edge accounting of~\cite[Appendix~D]{nagda2026reinforced}.
+  \item \textbf{Unrestricted Graphic TSP ($\frac{241}{240} - \delta \approx 1.004167 - \delta$):} Replacing every unit forced edge in our special-edge-free $\TSPforced$ multigraph with an internally disjoint unweighted $3$-edge path $u\text{-}a_e\text{-}b_e\text{-}v$ yields a two-sided simple-graph lift improving published unrestricted Graphic TSP bounds ($\frac{535}{534}$~\cite{karpinski2015graphic} and the $(1,2)$-TSP universal-hub transfer $\frac{2639}{2634}$~\cite{liu2026beta}, Nov.\ 2026) by $+119.5\%$ in excess above~$1$. Explicitly decomposing this gain, applying our hub repair and $3$-edge-path lift directly to Nagda et al.'s $\tau = 10$ amplifier yields a derived baseline of $\frac{255}{254}$ ($\approx 93\%$ of the log-gain), and our $\tau = \frac{28}{3}$ amplifier improves that derived lift by $+5.83\%$ to $\frac{241}{240}$.
+\end{enumerate}
+Specified-endpoint Metric Path TSP ($\frac{105}{104} - \delta$) follows as a three-line vertex-duplication corollary (Corollary~\ref{cor:path-tsp}).
+\end{abstract}
+
+\section{Introduction and Summary of Results}
+
+Establishing sharp explicit NP-hardness of approximation thresholds for Traveling Salesman problems is a benchmark problem in combinatorial optimization~\cite{papadimitriou2006approximability,lampis2014improved,karpinski2015new,chlebik2022weighted,nagda2026reinforced}. Table~\ref{tab:records} summarizes our verified bounds against both published stated bounds and our own derived transfer baselines, audited against primary arXiv, DBLP, and conference records on November~25, 2026.
+
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllll}
+\toprule
+Problem Variant & Published Stated SOTA (2026-11-25) & Derived Prior Lift & Our Bound & Excess Gain \\
+\midrule
+Asymmetric TSP & $75/74$ ($1.0135$)~\cite{karpinski2015new} & Same ($75/74$) & $\mathbf{66/65}$ ($1.0154$) & $+13.85\%$ \\
+Symmetric Metric TSP & $111/110$ ($1.0091$)~\cite{nagda2026reinforced} & Same ($111/110$) & $\mathbf{105/104}$ ($1.0096$) & $+5.77\%$ \\
+Graphic TSP (unrestr.) & $2639/2634$~\cite{liu2026beta} / $535/534$~\cite{karpinski2015graphic} & $255/254$ ($\tau{=}10$) & $\mathbf{241/240}$ ($1.0042$) & $+119.5\%$ / $+5.83\%$ \\
+Metric Path TSP ($s$-$t$) & $111/110$ (folklore~\cite{nagda2026reinforced}) & $111/110$ & $\mathbf{105/104}$ ($1.0096$) & $+5.77\%$ (Cor.~\ref{cor:path-tsp}) \\
+\bottomrule
+\end{tabular}
+\caption{Verified TSP inapproximability records (dated SOTA audit: 2026-11-25). For Graphic TSP, $\frac{2639}{2634}$ is stated in~\cite{liu2026beta} for $(1,2)$-TSP and transfers to unrestricted Graphic TSP via a universal hub; $\frac{255}{254}$ is our derived lift of Nagda et al.'s $\tau = 10$ construction after adding our $E_{\mathrm{hub}}$ anchor repair. Subcubic ($685/684$) and cubic ($1153/1152$) Graphic TSP~\cite{karpinski2015graphic} remain distinct degree-bounded subclasses because our hub vertex has degree $2n$.}
+\label{tab:records}
+\end{table}
+
+\paragraph{Relation to prior amplifier literature.}
+Chleb\'{\i}k and Chleb\'{\i}kov\'a~\cite[Section~3 and Proof of Theorem~5, Fact~1]{chlebik2022weighted} introduced weighted bi-wheel amplifiers for symmetric TSP, observed that minimal bad cuts exclude isolated cycle fragments (singleton vertices on both sides of the cut), and noted that non-integral average checker densities can be obtained by mixing segment lengths. Our contribution combines simultaneous no-crossing matching reduction, all-vertex $0\text{-}1\text{-}0$ pair-deletion pruning, a two-stratum matching law on $[10, 9, 9]$, and a machine-certified bivariate transfer-matrix first-moment method reaching $\tau = \frac{28}{3}$ (and $\tau = 5$ for weighted ATSP). Because the amplifier size $K$ is a fixed constant depending only on the target accuracy $\varepsilon_1$ (independent of the input size $n$), an amplifier bijection $\pi$ whose existence is proved by the first-moment method can be found deterministically in constant time by finite exhaustive search; hence every hardness reduction below is deterministic polynomial-time (no randomized-reduction caveat).
+
+\begin{theorem}[Main Multi-Variant Hardness Theorem]\label{thm:main-all}
+For every $\delta > 0$, it is NP-hard to approximate:
+\begin{enumerate}
+  \item Metric Asymmetric TSP (ATSP) within $\frac{66}{65} - \delta$;
+  \item Symmetric Metric TSP (equivalently, $\MWST$) within $\frac{105}{104} - \delta$;
+  \item Unrestricted Graphic TSP (shortest-path metric of a simple unweighted graph) within $\frac{241}{240} - \delta$.
+\end{enumerate}
+\end{theorem}
+
+\section{Source CSP and All-Vertex \texorpdfstring{$0\text{-}1\text{-}0$}{0-1-0} Two-Stratum Amplifier (\texorpdfstring{$\tau = 28/3$}{tau = 28/3})}
+
+We invoke the regular sign-balanced fixed-occurrence formulation of H\aa stad's $\mathrm{MAX}\text{-}\mathrm{E3}\text{-}\mathrm{LIN}(2)$ hardness theorem~\cite{hastad2001optimal,berman1999some,chlebik2003approximation} given by Chleb\'{\i}k and Chleb\'{\i}kov\'a~\cite[Theorem~2]{chlebik2022weighted}: for every $\varepsilon_0 \in (0, \frac{1}{4})$ and $K_0 \ge 1$, there is a fixed $K \ge K_0$ such that for $k = 3K$ (or $k = K$ in Section~\ref{sec:atsp}), distinguishing instances of $Q_1(\varepsilon_0, 2k)$ on $n$ variables ($k$ positive and $k$ negative occurrences each, $\frac{2}{3}nk$ clauses $L_1 \oplus L_2 \oplus L_3 = 1$) with completeness $(1 - \varepsilon_0)\frac{2}{3}nk$ from soundness $(\frac{1}{2} + \varepsilon_0)\frac{2}{3}nk$ is NP-hard.
+
+\subsection{The $[10, 9, 9]$ Periodic Two-Stratum Bi-Cycle Graph}
+
+Fix $K \ge 1$ and $k = 3K$. One super-block consists of $s = 3$ contacts separated by checker segments of lengths $(\ell_0, \ell_1, \ell_2) = (10, 9, 9)$, giving $P = 28$ checkers and $31$ vertices per super-block ($\tau = \frac{28}{3}$). Form two disjoint cycles $V_0, V_1$ of length $31K$ ($|C_b| = 3K$, $|Q_b| = 28K$), and partition each super-block's $28$ checkers into equal halves $A$ and $B$ ($|A| = |B| = 14$, $|A_b| = |B_b| = 14K =: N$):
+\begin{itemize}
+  \item segment $0$ (length $10$, type $10_A$): $A = \{0, 1, 8, 9\}$ ($4$ in $A$, $6$ in $B$);
+  \item segments $1, 2$ (length $9$, type $9_A$): $A = \{0, 1, 4, 7, 8\}$ ($5$ in $A$, $4$ in $B$ each).
+\end{itemize}
+Every checker at cycle-distance $\le 2$ from any contact belongs to $A_b$. Given independent uniform bijections $\pi_1 \colon A_0 \to B_1$ and $\pi_2 \colon B_0 \to A_1$, set $\pi = \pi_1 \sqcup \pi_2$ and define $w(\delta(S)) := |\delta_{\mathrm{cycle}}(S)| + 2|\delta_{\mathrm{match}}(S)|$ and $\Delta(S) := w(\delta(S)) - 2\min(|S \cap C|, 6K - |S \cap C|)$.
+
+\begin{lemma}[Minimal-Cut Reduction with All-Vertex $0\text{-}1\text{-}0$ Pruning]\label{lem:mincut-105}
+Let $S^* \subseteq V_0 \sqcup V_1$ minimize $\Delta(S^*)$ over $\{S : |S \cap C| \le 3K\}$, then minimize $|S^* \cap C|$, and finally minimize $|S^*|$. If $\Delta(S^*) \le -3\varepsilon_1 K < 0$, then:
+\begin{enumerate}
+  \item $\delta_{\mathrm{match}}(S^*) = \emptyset$, so $a_A := |S_0^* \cap A_0| = |S_1^* \cap B_1|$ and $a_B := |S_0^* \cap B_0| = |S_1^* \cap A_1|$;
+  \item no contact on $V_0$ or $V_1$ has local pattern $0\text{-}1\text{-}0$ or $1\text{-}0\text{-}1$;
+  \item \textbf{(All-vertex $0\text{-}1\text{-}0$ pruning)} no checker $u \in S_b^* \cap Q_b$ has local pattern $0\text{-}1\text{-}0$ along $V_b$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Items (1) and (2) follow by lexicographic tie-breaking (deleting a mismatched checker reduces $2|\delta_{\mathrm{match}}|$ by $2$, increases $|\delta_{\mathrm{cycle}}|$ by at most $2$, preserves $|S^* \cap C|$, and shrinks $|S^*|$ by $1$; deleting a $0\text{-}1\text{-}0$ contact preserves $\Delta$ and shrinks $|S^* \cap C|$; adding a $1\text{-}0\text{-}1$ contact decreases $\Delta$ by $4$, or at $|S^* \cap C| = 3K$ passing to $V \setminus S^*$ and deleting the contact preserves $\Delta$ and shrinks contact count). For (3), suppose $u \in S_0^* \cap Q_0$ has both cycle neighbors outside $S_0^*$. By (1), $\pi(u) \in S_1^* \cap Q_1$. Deleting $\{u, \pi(u)\}$ leaves $\delta_{\mathrm{match}} = \emptyset$ and $|S^* \cap C|$ unchanged, decreases $|\delta_{\mathrm{cycle}}(S_0^*)|$ by $2$, increases $|\delta_{\mathrm{cycle}}(S_1^*)|$ by at most $2$, and strictly shrinks $|S^*|$ by $2$, contradicting minimality. The case $u \in S_1^* \cap Q_1$ is symmetric. (All six pruning clauses are kernel-proved on concrete finite bi-cycles in \texttt{MathForgeTsp/GraphMinimalCut.lean}.)
+\end{proof}
+
+\begin{lemma}[Deterministic Corner Exclusions for {$[10, 9, 9]$}]\label{lem:corners-105}
+Setting $x_A = a_A/(14K)$ and $x_B = a_B/(14K)$, every minimal counterexample $S^*$ satisfies $\frac{27}{56}\varepsilon_1 \le x_A + x_B \le \frac{25}{14}$.
+\end{lemma}
+
+\begin{proof}
+The full-cycle branch $S_b^* = V_b$ is vacuous by Lemma~\ref{lem:mincut-105}(1)--(2) (forcing $S_{1-b}^* = V_{1-b}$ and $|S^* \cap C| = 6K > 3K$). Decomposing $S_b^*$ into $b_b$ maximal cycle intervals gives $|\delta_{\mathrm{cycle}}(S_b^*)| = 2b_b$ and $|S_b^* \cap Q_b| \ge 9\max(0, c_b - b_b) = \frac{9}{2}\max(0, 2c_b - 2b_b)$ (since every segment has length $\ge 9$). Summing over $b \in \{0,1\}$ yields $3\varepsilon_1 K \le -\Delta(S^*) \le \frac{4}{9} \cdot 14K(x_A + x_B)$, hence $x_A + x_B \ge \frac{27}{56}\varepsilon_1$. In the complement $T = V \setminus S^*$, $|T \cap C| \ge 3K$, and because $S^*$ has no $1\text{-}0\text{-}1$ contacts (Lemma~\ref{lem:mincut-105}(2)) and every segment has length $\ge 9 \ge 2$, every contact in $T_b \cap C_b$ is adjacent to a distinct checker in $T_b \cap A_b$, giving $3K \le 14K(1 - x_A) + 14K(1 - x_B)$, hence $x_A + x_B \le 2 - \frac{3}{14} = \frac{25}{14}$.
+\end{proof}
+
+\subsection{Transfer Matrix, Symbolic Small Strip, and $72$-Box Bulk Certificate}
+
+Moving the $0 \to 1$ checker transition into state $2$ (forcing right neighbor $1$) yields the exact $4 \times 4$ all-vertex $0\text{-}1\text{-}0$ transfer matrices
+\[
+  T_{\mathrm{ch}}(U) = \begin{pmatrix}
+    1 & 0 & E U & 0 \\
+    E & U & 0   & 0 \\
+    0 & U & 0   & 0 \\
+    1 & 0 & 0   & 0
+  \end{pmatrix}, \qquad
+  T_{\mathrm{co}} = \begin{pmatrix}
+    1 & 0 & E C & 0 \\
+    0 & C & 0   & E \\
+    0 & C & 0   & 0 \\
+    0 & 0 & 0   & 0
+  \end{pmatrix},
+\]
+with super-block product $T(E, C, U_A, U_B) := M_0 T_{\mathrm{co}} M_1 T_{\mathrm{co}} M_2 T_{\mathrm{co}}$. By Lemma~\ref{lem:mincut-105}, if any counterexample exists then a minimal counterexample $S^*$ obeys the automaton constraints and has $|S^* \cap C| \le 3K$ and $\Delta(S^*) = |\delta_{\mathrm{cycle}}(S^*)| - 2|S^* \cap C| < 0$. For any fixed $E \in (0,1)$, $C > 0$ with $E^2 C \le 1$, $U > 0$ (using $0^0 = 1$, $0\ln 0 = 0$ at $x_A = 0$ where $U_{A0} = 0$), and $T_b \mathbf{v}_b \le \lambda_b \mathbf{v}_b$ ($\mathbf{v}_b > 0$), every bad $S^*$ has cycle-contact weight $E^{|\delta_{\mathrm{cycle}}(S^*)|} C^{|S^* \cap C|} = E^{\Delta(S^*)} (E^2 C)^{|S^* \cap C|} \ge (E^2 C)^{3K}$. The weighted sum of automaton-valid configurations on cycle $V_b$ is $\Tr(T_b^K) \le 4\lambda_b^K$ (kernel-proved over $\RR$ in \texttt{TransferMatrixBridge.lean}); dividing out the stratum factors $U_{A0}^{a_A} U_{B0}^{a_B} U_{A1}^{a_B} U_{B1}^{a_A}$ and the independent matching counts $\binom{14K}{a_A}\binom{14K}{a_B} \ge (14K+1)^{-2} \exp(14K(H(x_A)+H(x_B)))$ (kernel-proved including endpoints in \texttt{RealLogBridge.lean}) bounds the expected number of automaton-valid bad cuts at $(a_A, a_B)$ by $16(14K+1)^2 \exp(K \Phi_{\mathrm{block}}(x_A, x_B))$, where
+\[
+  \Phi_{\mathrm{block}}(x_A, x_B) := \ln\lambda_0 + \ln\lambda_1 - 3\ln(E^2 C) - 14\bigl(x_A \ln(U_{A0} U_{B1}) + x_B \ln(U_{B0} U_{A1}) + H(x_A) + H(x_B)\bigr)
+\]
+is convex in $(x_A, x_B)$ on $[0,1]^2$ for fixed parameters $(E, C, U, \mathbf{v})$ (kernel-proved in \texttt{TransferMatrixBridge.lean}).
+
+\begin{theorem}[Certified $\tau = 28/3$ Amplifier Existence]\label{thm:amp-105}
+For every $\varepsilon_1 \in (0,1)$ and every integer $K > K_1(\varepsilon_1) := 16 \cdot 15^4 \cdot 120 / c(\varepsilon_1)^5$ where $c(\varepsilon_1) := \min(\frac{84}{25} \cdot \frac{27}{56}\varepsilon_1, \frac{1}{100})$, there exist bijections $\pi_1 \colon A_0 \to B_1$ and $\pi_2 \colon B_0 \to A_1$ such that every $S \subseteq V_0 \sqcup V_1$ satisfies $w(\delta(S)) \ge 2\min(|S \cap C|, 6K - |S \cap C|) - 3\varepsilon_1 K$.
+\end{theorem}
+
+\begin{proof}
+On the small-density strip $0 < d = x_A + x_B \le \delta_0 := \frac{1}{100}$, set $E = d/2$, $C = 4/d^2$ ($E^2 C = 1$), $U_{A0} = x_A$, $U_{A1} = x_B$ (with $0^0 = 1$, $0\ln 0 = 0$ when $x_A = 0$), $U_{B0} = U_{B1} = 1$, and $\mathbf{v}(x, d) = [1, \frac{3}{5}d, \frac{3}{5}xd + \frac{1}{50}d^2, 1]^\top$. Exact bivariate Laurent polynomial expansion over both segment types $10_A$ and $9_A$ verifies that every monomial $c_{a,b} x^a d^b$ has $a \ge 0$ and total degree $t = a + b \ge 0$. Applying the split Laurent domination lemmas (kernel-proved in \texttt{TransferMatrixBridge.lean}) for $0 \le x \le d \le \delta_0$: for $a \ge 1$, $x^a d^b = (x/d)^{a-1} x d^{t-1} \le x \delta_0^{t-1}$ (for $t \ge 2$ in rows $0, 3$) and $x^a d^b \le x d\,\delta_0^{t-2}$ (for $t \ge 3$ in row $2$); for $a = 0$ (including $x = 0$), $d^t \le d\,\delta_0^{t-1}$ (rows $0, 3$) and $d^t \le d^2 \delta_0^{t-2}$ (row $2$); and in row~$1$, every negative monomial with $t \ge 2$ satisfies $x^a d^b \le d^t \le d\,\delta_0^{t-1}$. Absorbing all negative higher-degree terms into the strictly positive leading coefficients certifies $T_{\mathrm{seg}}(x, d)\mathbf{v}(x, d) \le \mu(x, d)\mathbf{v}(x, d)$ componentwise with $\mu(x, d) := 1 + \frac{5}{2}x + \frac{1}{2}d$. Because one super-block consists of three segments ($10_A, 9_A, 9_A$), iterating the sub-eigenvector bound three times gives $\lambda_b \le \mu(x_b, d)^3$, and using $\ln(1 + u) \le u$ across both cycles ($x_0 = x_A$, $x_1 = x_B$, $x_A + x_B = d$) yields
+\[
+  \ln\lambda_0 + \ln\lambda_1 \;\le\; 3\Bigl(\frac{5}{2}x_A + \frac{1}{2}d\Bigr) + 3\Bigl(\frac{5}{2}x_B + \frac{1}{2}d\Bigr) \;=\; \frac{21}{2}d.
+\]
+Combining with $E^2 C = 1$ and $-x_b \ln(U_{Ab}) - H(x_b) = (1 - x_b)\ln(1 - x_b) \le -\frac{99}{100}x_b$ gives $\Phi_{\mathrm{block}}(x_A, x_B) \le (\frac{21}{2} - 14 \cdot \frac{99}{100})d = -\frac{84}{25}d$. On the closed compact bulk $\Omega_{\mathrm{bulk}} = \{0 \le x_A \le x_B \le 1, \frac{1}{100} \le x_A + x_B \le \frac{25}{14}\}$, $72$ exact-rational dyadic boxes (\texttt{cert\_tsp\_105\_104.json}) certify $\Phi_{\mathrm{block}} \le -\frac{1}{100}$ at all four corners (extending to $x_A > x_B$ by exact $V_0 \leftrightarrow V_1$ swap, and across each closed box by convexity). Summing over $(14K+1)^2$ pairs yields expected bad count $\le 16(14K+1)^4 e^{-cK} \le 16(15K)^4 \cdot 120/(cK)^5 < 1$ for $K > K_1(\varepsilon_1)$.
+\end{proof}
+
+\section{Metric TSP (\texorpdfstring{$105/104$}{105/104}), Graphic TSP (\texorpdfstring{$241/240$}{241/240}), and Path TSP Corollary}
+
+\paragraph{Concrete unit-weight $\TSPforced$ multigraph $G$ and why $E_{\mathrm{hub}}$ is required.}
+Given the regular sign-balanced $\mathrm{MAX}\text{-}\mathrm{E3}\text{-}\mathrm{LIN}(2)$ instance on $n$ variables ($k = 3K$, $\frac{2}{3}nk$ clauses) and the certified $\tau = \frac{28}{3}$ two-stratum amplifier from Theorem~\ref{thm:amp-105}, form the weighted $\Hybrid$ instance $I = I_2^{=} + 2 I_2^{\neq} + 2 I_3$ on $2 \cdot 31 n K$ variables (identifying each positive occurrence of $x_i$ with a distinct contact on $V_0^{(i)}$ and each negative occurrence with a distinct contact on $V_1^{(i)}$).
+
+\begin{remark}[Non-special hub isolation in Nagda et al.\ and vertex indexing]\label{rem:nagda-hub}
+In~\cite[Appendix~D.1--D.2]{nagda2026reinforced} (using $1$-based gadget vertex labels $\{1,2,3\}$ for contacts, $4$ for central vertex $s$, and $\{5,6,7,8\}$ for auxiliary vertices; our machine verifiers use the $0$-based shift $\{0,1,2\}$, $3$, $\{4,5,6,7\}$), the listed non-special edges of the equation gadget $H$ are the four unforced edges $\{(5,6),(6,7),(7,8),(8,5)\}$ and the six forced edges $\{(1,5)^2,(2,6)^2,(3,7),(3,8)\}$. None of these ten physical edges is incident to the central vertex $4$ ($s$). Consequently, omitting the half-weight special edges $E_s = \{(\ell, 4)\}$ in Nagda et al.'s written graph $G$ leaves $s$ completely isolated, and Nagda et al.'s Claims~D.3--D.4 also contain minor notation slips ($l, r$ defined on $E_{\mathrm{eq}}^T$ instead of $E_{\mathrm{eq}}^U$, an undefined term $u_{\mathrm{ch}}$, and ``identical degree'' in place of parity). To keep our proof completely self-contained and strictly unit-weight (needed for the Graphic TSP lift), we add $2n$ physical unit-weight hub anchor edges $E_{\mathrm{hub}}$ and give a full self-contained soundness proof below.
+\end{remark}
+
+We instantiate $I$ as a \emph{strictly unit-weight} $\TSPforced$ multigraph $G = (V_G, E_u \cup E_f, \mathbf{1})$ with one vertex per variable $x_{i,j,b}$, four fresh auxiliary vertices $\{a_{\zeta,1}, \dots, a_{\zeta,4}\}$ per clause $\zeta \in I_3$, one global hub $s$, and four disjoint unit-weight edge classes:
+\begin{itemize}
+  \item $E_2^{=}$: one unit-weight unforced edge per cycle equality in $I_2^{=}$ (simple cycles of length $31K \ge 31$);
+  \item $E_2^{\neq}$: two parallel unit-weight forced edges per matching checker inequality in $I_2^{\neq}$;
+  \item $E_3$: for each clause $\zeta \in I_3$ on contacts $(v_1, v_2, v_3)$, \emph{only the ten non-special unit-weight edges} of $H$: six forced edges $(v_1, a_{\zeta,1})^2, (v_2, a_{\zeta,2})^2, (v_3, a_{\zeta,3}), (v_3, a_{\zeta,4})$ and four unforced edges $(a_{\zeta,1}, a_{\zeta,2}), (a_{\zeta,2}, a_{\zeta,3}), (a_{\zeta,3}, a_{\zeta,4}), (a_{\zeta,4}, a_{\zeta,1})$. \emph{No half-weight special edges $(v_\ell, s)$ exist in $G$.}
+  \item $E_{\mathrm{hub}}$: two unit-weight unforced anchor edges $(s, c_{i,0,0}), (s, c_{i,0,1})$ per variable $i \in [n]$ ($2n$ edges total), where $c_{i,0,b} \in C_b^{(i)}$ denotes one designated contact vertex on cycle $V_b^{(i)}$.
+\end{itemize}
+Every physical edge of $G$ has exact weight $1$, $G$ has zero parallel unforced edges (the endpoint pairs of $E_2^{=}$, $E_3 \cap E_u$, and $E_{\mathrm{hub}}$ are pairwise disjoint), and $|E_f| = (2\tau + \frac{2f}{3})nk = \frac{68}{3}nk$ ($f = 6$). In the abstract gadget $H$ audited by all three verification stacks (using $0$-based labels $\{0,1,2\}$ for contacts, $3$ for virtual center, $\{4,5,6,7\}$ for auxiliaries), the three virtual special edges $E_s^H = \{(0,3),(1,3),(2,3)\}$ carry accounting weight $\frac{1}{2}$ each solely as a local split-accounting device. Exhaustive exact enumeration of all $936$ labeled valid multiplicity configurations of $H$ confirms $c(H) = s(H) = 10$ and verifies that every satisfying pattern $(2,0,0), (0,2,0), (0,0,2), (2,2,2)$ admits a cost-$10$ witness in which all six forced edges of $E_3$ have multiplicity \emph{exactly $1$}.
+
+\begin{lemma}[Self-Contained Weighted-Hybrid and Hub-Inclusive TSP Bounds]\label{lem:metric-hub}
+For $I = I_2^{=} + 2I_2^{\neq} + 2I_3$ at $\tau = \frac{28}{3}$ and its strictly unit-weight multigraph $G$ with hub anchors $E_{\mathrm{hub}}$:
+\begin{enumerate}
+  \item \textbf{Weighted-Hybrid soundness:} In a NO instance, every Boolean assignment $\mathbf{x}$ to $I$ violates at least $(\frac{2}{3} - \frac{4}{3}\varepsilon_0 - \varepsilon_1)nk$ weighted clauses of $I$.
+  \item \textbf{Completeness of $G$:} In a YES instance, $G$ admits a valid spanning tour $T$ of weight $\le (\frac{104}{3} + O(\varepsilon_0 + 1/K))nk$ in which every forced edge in $E_2^{\neq}$ and every forced edge on a satisfied clause of $E_3$ has multiplicity $1$.
+  \item \textbf{Soundness of $G$:} In a NO instance, every valid spanning tour $T^*$ of $G$ has weight $\ge (\frac{105}{3} - \frac{2}{3}\varepsilon_0 - \frac{1}{2}\varepsilon_1)nk - 16n = (\frac{105}{3} - O(\varepsilon_0 + \varepsilon_1 + 1/K))nk$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Given any assignment $\mathbf{x}$ to $I$, round each variable wheel $i \in [n]$ to its majority contact assignment $(b_i^*, 1 - b_i^*)$ and let $S^{(i)} \subseteq V_0^{(i)} \sqcup V_1^{(i)}$ be the disagreeing vertices ($|S^{(i)} \cap C^{(i)}| \le 3K$). Rounding eliminates $w(\delta(S^{(i)}))$ violated clauses of $I_2^{=} + 2I_2^{\neq}$ while adding at most $2|S^{(i)} \cap C^{(i)}|$ violations in $2I_3$; by Theorem~\ref{thm:amp-105}, the net increase is at most $\varepsilon_1 k$. Summing over $i \in [n]$, the rounded assignment violates at most $\mathrm{unsat}_I(\mathbf{x}) + \varepsilon_1 nk$ weighted clauses of $2I_3$, whereas a NO instance has $\ge (\frac{2}{3} - \frac{4}{3}\varepsilon_0)nk$ violated weighted clauses in $2I_3$.
+
+(2) From the optimal YES assignment to $I$, traverse each active cycle ($(\tau + 1)nk = \frac{31}{3}nk$) and both parallel forced edges of each checker pair once ($2\tau nk = \frac{56}{3}nk$; wheel sum $29nk$). For each satisfied clause $\zeta \in I_3$, insert the physical non-special edges of its machine-checked all-forced-multiplicity-$1$ cost-$10$ witness (whose abstract cost $10$ includes $1$ unit per active contact from its two half-weight virtual special edges, already counted in the active cycles' $+nk$ contact edges, so physical clause edges contribute $\frac{2}{3}\cdot 10\,nk - nk = \frac{17}{3}nk$; total $\frac{104}{3}nk$). For each of the at most $\varepsilon_0 \cdot \frac{2}{3}nk$ unsatisfied clauses, double its six forced edges and its four-cycle (connected to a neighboring active cycle by doubling at most two incident cycle edges if all three contacts are $0$, adding $O(\varepsilon_0 nk)$ total cost). Finally, connect each wheel $i$ to $s$ by doubling its active hub anchor edge in $E_{\mathrm{hub}}$ (total weight $2n = \frac{2}{3K}nk$). Every vertex has even degree and every wheel and clause is connected to $s$.
+
+(3) Let $T^*$ be any valid spanning tour of $G$ (an Eulerian spanning multigraph using each forced edge in $\{1,2\}$ copies and each unforced edge in $\{0,1,2\}$ copies). Partition $T^* = E_{\mathrm{eq}}^T \cup E_{\mathrm{neq}}^T \cup E_3^T \cup E_{\mathrm{hub}}^T$, and let $E_{\mathrm{eq}}^U \subseteq E_{\mathrm{eq}}^T$ consist of the cycle edges used with multiplicity \emph{exactly $1$} in $T^*$. For each variable vertex $v = x_{i,j,b}$, let $l_v, r_v \in \{0, 1\}$ denote the multiplicities of its two incident cycle edges in $E_{\mathrm{eq}}^U$. Call $v$ \emph{honest} if $l_v = r_v$ (assigning $x_v := l_v \in \{0, 1\}$) and \emph{dishonest} if $l_v + r_v = 1$. Assign each pair of dishonest matched checkers $(u, \pi(u))$ uniformly at random to $\{(0,1),(1,0)\}$ (so matched checkers are either both honest or both dishonest, since the sum of their degrees in $E_{\mathrm{eq}}^U$ is even because every forced matching edge connects them and all other edges on them are doubled); assign dishonest contacts inside each clause $\zeta$ to satisfy $\zeta$. Let $d_{\mathrm{ch}}, d_{\mathrm{co}}$ count dishonest checkers and contacts, $p^0, p^1$ count honest $(0,0)$ and $(1,1)$ checker pairs ($p_{\mathrm{ch}} = p^0 + p^1$), and $r$ count violated all-honest clauses $\zeta \in I_3$.
+
+\emph{Expected violations:} Every violated equality edge in $I_2^{=}$ has at least one dishonest endpoint: each dishonest checker contributes $\frac{1}{2}$ expected violation on each of its two incident cycle edges (total $d_{\mathrm{ch}}$), and each dishonest contact has at most one violated incident cycle edge (if both neighbors are honest, they carry opposite values, giving at most $d_{\mathrm{co}}$). Violated matching inequalities equal $p_{\mathrm{ch}}$ (weight $2$), and violated $I_3$ clauses equal $r$ (weight $2$). Hence $\EE[\mathrm{unsat}_I(\mathbf{x})] \le d_{\mathrm{ch}} + d_{\mathrm{co}} + 2p_{\mathrm{ch}} + 2r$.
+
+\emph{Exact cost decomposition:}
+\begin{enumerate}
+  \item[(a)] \emph{Cycle singletons ($E_{\mathrm{eq}}^U$) and matching forced edges ($E_{\mathrm{neq}}^T$):} Splitting each unit edge of $E_{\mathrm{eq}}^U$ as $\frac{1}{2} + \frac{1}{2}$ between its endpoints yields
+  \[
+    w(E_{\mathrm{eq}}^U) = \frac{1}{2}\sum_{v \in C} (l_v + r_v) + \frac{1}{2}\sum_{\{u, \pi(u)\}} (l_u + r_u + l_{\pi(u)} + r_{\pi(u)}).
+  \]
+  Each checker pair has even degree sum in $E_{\mathrm{eq}}^U$, hence contributes $\ge 2$ unless honest $(0,0)$ ($0$) and $\ge 4$ if honest $(1,1)$, so the checker sum is $\ge \tau nk + p^1 - p^0$. For $E_{\mathrm{neq}}^T$, each of the $\tau nk$ checker pairs uses both parallel forced edges ($\ge 2$), and each dishonest checker pair has odd parity across the pair so uses $\ge 3$ copies, giving $w(E_{\mathrm{neq}}^T) \ge 2\tau nk + \frac{1}{2}d_{\mathrm{ch}}$.
+  \item[(b)] \emph{Self-contained clause inequality with residual component deficit $u_\zeta$:} Call a clause $\zeta \in I_3$ \emph{anchor-free} if none of its three contacts belongs to the $2n$ hub anchors $c_{i,0,b}$, and an \emph{anchor clause} otherwise (at most $2n$ anchor clauses exist). For every anchor-free clause $\zeta$, define its combined local cost $L_\zeta := w(T^* \cap E_3(\zeta)) + \frac{1}{2}\sum_{v \in C(\zeta)} (l_v + r_v)$, let $d_\zeta$ count dishonest contacts of $\zeta$, let $t_\zeta$ count honest-$1$ contacts of $\zeta$ (so $\frac{1}{2}\sum_{v \in C(\zeta)}(l_v + r_v) = \frac{1}{2}d_\zeta + t_\zeta$), and let $\mathrm{viol}_\zeta := \mathbf{1}[d_\zeta = 0 \text{ and } t_\zeta \text{ even}]$. Form a multigraph $Q_\zeta$ on $H$ from $T^* \cap E_3(\zeta)$ by attaching $l_v + r_v \in \{0, 1, 2\}$ copies of the half-weight special edge $(v, 4)$ at each contact $v \in C(\zeta)$. Let $u_\zeta \ge 0$ be the number of connected components of this graph that do not contain vertex $4$; every contact $v$ inside such a component satisfies $l_v + r_v = 0$. For each such component, pick one contact $v$ in it and add $2$ copies of $(v, 4)$. Because every non-central vertex of $Q_\zeta$ has the same degree parity as in $T^*$ (hence even, and thus vertex $4$ also has even degree), $Q_\zeta$ is a valid spanning tour of $H$ with $k_1^H(Q_\zeta) = d_\zeta$ and $k_2^H(Q_\zeta) = t_\zeta + u_\zeta$. By the machine-checked soundness $s(H) = 10$,
+  \[
+    w(Q_\zeta) \ge 10 + \frac{1}{2}d_\zeta + \mathbf{1}[d_\zeta = 0 \text{ and } t_\zeta + u_\zeta \text{ even}].
+  \]
+  Since $w(Q_\zeta) = L_\zeta + u_\zeta$ (the added $u_\zeta$ doubled special edges cost $u_\zeta$ and the initial $l_v + r_v$ special edges cost $\frac{1}{2}\sum (l_v + r_v)$) and $\mathbf{1}[d_\zeta = 0, t_\zeta + u_\zeta \text{ even}] \ge \mathrm{viol}_\zeta - u_\zeta$, we obtain the exact local bound
+  \[
+    L_\zeta \;\ge\; 10 + \frac{1}{2}d_\zeta + \mathrm{viol}_\zeta - 2u_\zeta.
+  \]
+  (Note that omitting $-2u_\zeta$ would be false: using the six forced edges plus $(a_{\zeta,3}, a_{\zeta,4})$ once, with one doubled exterior cycle edge at each contact, gives $d_\zeta = 0$, $t_\zeta = 0$, $\mathrm{viol}_\zeta = 1$, $u_\zeta = 1$, and $L_\zeta = 7$ with $w(Q_\zeta) = 10$.) For each of the at most $2n$ anchor clauses $\zeta$, its six mandatory forced edges already give $L_\zeta \ge 6 \ge (10 + \frac{1}{2}d_\zeta + \mathrm{viol}_\zeta) - 7$ (since $\mathrm{viol}_\zeta = 1$ requires $d_\zeta = 0$, so $\frac{1}{2}d_\zeta + \mathrm{viol}_\zeta \le \frac{3}{2}$ and $10 + \frac{3}{2} - 6 = \frac{11}{2} \le 7$).
+  \item[(c)] \emph{Global residual-component bound paying $2p^0 + 2\sum u_\zeta$:} Delete from $T^*$ all $a := |E_{\mathrm{eq}}^T \setminus E_{\mathrm{eq}}^U|$ distinct doubled cycle edges (weight $2a$) and all $h := |\mathrm{supp}(E_{\mathrm{hub}}^T)| \le 2n$ distinct hub edges present in $T^*$ (weight $\ge h$), forming the residual multigraph $H_{\mathrm{res}}$ with $c$ connected components. Since $T^*$ is connected and deleting one edge increases the component count by at most $1$, we have $a + h \ge c - 1$, hence
+  \[
+    w(E_{\mathrm{eq}}^T \setminus E_{\mathrm{eq}}^U) + w(E_{\mathrm{hub}}^T) \;\ge\; 2a + h \;\ge\; 2c - 2 - h \;\ge\; 2c - 2 - 2n.
+  \]
+  In $H_{\mathrm{res}}$, the isolated hub $\{s\}$, every honest $(0,0)$ checker pair (counted by $p^0$), and every residual component counted by $u_\zeta$ over all anchor-free clauses $\zeta$ (having zero singly-used cycle incidences and zero hub edges, and pairwise vertex-disjoint across clauses because every contact appears in a unique clause of $I_3$) are pairwise vertex-disjoint connected components of $H_{\mathrm{res}}$. Thus $c \ge 1 + p^0 + \sum_{\text{anchor-free }\zeta} u_\zeta$, giving
+  \[
+    w(E_{\mathrm{eq}}^T \setminus E_{\mathrm{eq}}^U) + w(E_{\mathrm{hub}}^T) \;\ge\; 2p^0 + 2\sum_{\text{anchor-free }\zeta} u_\zeta - 2n.
+  \]
+\end{enumerate}
+Summing (a), (b) over all $\frac{2}{3}nk$ clauses (at most $2n$ anchor clauses losing $\le 7$ each, i.e., $\le 14n$), and (c) (losing $\le 2n$) cancels $2p^0$ and $2\sum u_\zeta$ identically and yields
+\[
+  w(T^*) \;\ge\; 3\tau nk + \frac{2}{3}\cdot 10\,nk + \frac{1}{2}(d_{\mathrm{ch}} + d_{\mathrm{co}}) + p_{\mathrm{ch}} + r - 16n
+         \;\ge\; \frac{104}{3}nk + \frac{1}{2}\EE[\mathrm{unsat}_I(\mathbf{x})] - 16n
+         \;\ge\; \Bigl(\frac{105}{3} - \frac{2}{3}\varepsilon_0 - \frac{1}{2}\varepsilon_1\Bigr)nk - 16n. \qedhere
+\]
+\end{proof}
+
+Subdividing each forced edge into an $M$-link path of weight $1/M$ (preserving optimum up to additive $2|E_f|/M$~\cite{karpinski2015new}) and taking shortest-path metric closure gives Theorem~\ref{thm:main-all}(2): $\frac{105}{104} - \delta$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-all}(3) (Unrestricted Graphic TSP $241/240 - \delta$)]
+Given the strictly unit-weight $\TSPforced$ multigraph $G$, form the \emph{simple unweighted} graph $G'$ by replacing every forced edge $e = (u, v) \in E_f$ with an internally disjoint unweighted $3$-edge path $u\text{-}a_e\text{-}b_e\text{-}v$ (eliminating all parallel edges since $G$ has zero parallel unforced edges; formalized as \texttt{SimpleGraph} in \texttt{GraphicLift.lean}):
+\begin{enumerate}
+  \item \textbf{Completeness lift:} In our YES spanning tour $T$ of $G$, every forced edge in $E_2^{\neq}$ and every forced edge on the $\ge (1 - \varepsilon_0)\frac{2}{3}nk$ satisfied clauses of $E_3$ has multiplicity \emph{exactly $1$}, and replacing each such forced edge by $(1, 1, 1)$ along $u\text{-}a_e\text{-}b_e\text{-}v$ adds exactly $+2$. Each of the at most $\varepsilon_0 \cdot \frac{2}{3}nk$ unsatisfied clauses has $f = 6$ forced edges, each of which if doubled becomes $(2, 2, 2)$ adding $+4 = 2 + 2$, contributing at most $2 \cdot 6 \cdot (\frac{2}{3}\varepsilon_0 nk) = 8\varepsilon_0 nk$ extra cost beyond $2|E_f|$ (kernel-proved in \texttt{graphic\_completeness\_factor8}). Thus $G'$ admits a valid Eulerian spanning multigraph of weight at most $w(T) + 2|E_f| + 8\varepsilon_0 nk \le (\frac{104}{3} + \frac{136}{3} + O(\varepsilon_0 + 1/K))nk = (\frac{240}{3} + O(\varepsilon_0 + 1/K))nk$.
+  \item \textbf{Soundness projection:} Let $T'$ be any minimum-weight Eulerian spanning multigraph of $G'$ with edge multiplicities in $\{0, 1, 2\}$. For every $e \in E_f$, internal even positive degrees at $a_e, b_e$ and global connectivity exclude $(0, 2, 0)$, leaving exactly five globally admissible multiplicity triples $(m_1, m_2, m_3) \in \{0,1,2\}^3$ on $u\text{-}a_e\text{-}b_e\text{-}v$: the unique odd-parity pattern $(1, 1, 1)$ of cost $3$, and four even-parity patterns $(0, 2, 2), (2, 0, 2), (2, 2, 0), (2, 2, 2)$ of cost $\ge 4$. Projecting $(1, 1, 1)$ to forced multiplicity $1$ and any even pattern to forced multiplicity $2$ preserves degree parity at $u, v$ and global connectivity while reducing weight by at least $2$ on every $e \in E_f$ (kernel-proved in \texttt{graphic\_soundness\_projection}). Hence $w(T') \ge \mathrm{OPT}_{\mathrm{forced}}(G) + 2|E_f| \ge (\frac{241}{3} - O(\varepsilon_0 + \varepsilon_1 + 1/K))nk$.
+\end{enumerate}
+Taking the ratio yields $\frac{21\tau + 2s(H) + 4f + 1}{21\tau + 2c(H) + 4f} - \delta = \frac{241}{240} - \delta$ (whereas the same $E_{\mathrm{hub}}$-repaired lift on Nagda et al.'s $\tau = 10$ amplifier yields the derived baseline $\frac{255}{254} - \delta$).
+\end{proof}
+
+\begin{corollary}[Specified-Endpoint Metric Path TSP Folklore Transfer]\label{cor:path-tsp}
+For every $\delta > 0$, it is NP-hard to approximate specified-endpoint Metric Path TSP within $\frac{105}{104} - \delta$ (cf.~\cite{traub2022reducing} for the reverse approximation reduction).
+\end{corollary}
+
+\begin{proof}
+Given a Metric TSP instance $(V, d)$ with $|V| \ge 2$ and any vertex $v \in V$, duplicate $v$ as terminal $t$ with $d(v, t) = \eta \in (0, 2\min_{u \neq v} d(v, u)]$ and $d(t, u) = d(v, u)$ for all $u \neq v$. Identifying $t$ with $v$ maps every oriented Hamiltonian cycle starting at $v$ bijectively and weight-preservingly onto a Hamiltonian $v$-$t$ path in $(V \cup \{t\}, d)$ (which cannot traverse $(v, t)$ when $|V| \ge 2$, and yields a $2$-to-$1$ correspondence on undirected cycles with identical optima; kernel-proved in \texttt{MathForgeTsp/PathTspCorollary.lean}).
+\end{proof}
+
+\section{Asymmetric TSP (\texorpdfstring{$66/65 - \delta$}{66/65 - delta})}\label{sec:atsp}
+
+In the ATSP reduction of Karpinski, Lampis, and Schmied~\cite[Section~6 (ATSP)]{karpinski2015new}, each variable wheel contains $2\tau K$ checker vertices paired into $\tau K$ bidirected forced matching edges $\{x_i^u, x_j^n\}_F$ of weight $2$ (local base cost $3$), together with two directed cycles $C_u, C_n$ each traversing all $\tau K$ forced matching edges (in opposite directions) plus $K$ contact gadgets, and each ternary clause $x \oplus y \oplus z = 1$ uses the directed gadget $G_j^{3A}$ (local outgoing cost $c_T(V_j^{3A}) = 10 + \lambda$, plus the unique incoming hub arc $(s, s_j)_F$ of weight $\lambda$, giving total clause baseline $10 + 2\lambda$). We keep KLS's directed checker and $G_j^{3A}$ \emph{gadgets} untouched while instantiating the bi-wheel on our new $\tau = 5$ amplifier with bijection $\pi$ (and subdividing forced edges into $L$-link paths incurs at most $O(m/L)$ additive normalization loss, vanishing as $L \to \infty$). To decouple cycle-equality charging across endpoints, we adopt the \emph{indicator cycle-edge attribution rule}: for each directed cycle edge $e = (u, v)$ with tour multiplicity $m_e \ge 0$, set $y_e := \mathbf{1}[m_e > 0] \in \{0, 1\}$. By the triangle inequality on $\{0, 1\}$, $\mathbf{1}[x_u \neq x_v] \le \mathbf{1}[x_u \neq y_e] + \mathbf{1}[x_v \neq y_e]$, so charging each variable $w$ one unit per incident cycle edge with $x_w \neq y_e$ covers every violated cycle equality globally while permitting independent dishonest assignments.
+
+Refine KLS's checker Tour-to-Assignment rule to \emph{strict honesty}: for a checker pair $(x_i^u, x_j^n)$ with incoming/outgoing cycle multiplicities $(a, b)$ on $C_u$ and $(c, d)$ on $C_n$ and forced multiplicities $(f_{un}, f_{nu})$ (balance $a + f_{nu} = d + f_{un}$, $c + f_{un} = b + f_{nu}$, local credit $\mathrm{cr} = 2(f_{un}+f_{nu}) + b + d - 3$), call $x_i^u$ \emph{strictly honest} iff $(a, b) \in \{(0, 0), (1, 1)\}$ (setting $x_i^u = a$), and symmetrically for $x_j^n$. (KLS's indicator-only rule classifies $(a,b,c,d,f_{un},f_{nu}) = (1,1,2,2,0,1)$ of cost $5$, credit $2$ as honest $(1,1)$, which is harmless at KLS's weight $1$ but insufficient for $w_{\mathrm{match}} = 3$; under strict honesty $x_j^n$ is dishonest and assigned $0$, incurring $2$ cycle disagreements covered by credit $2$.) Exhaustive verification over all $34$ balanced configurations with multiplicities in $\{0,1,2\}$ (across Python, Rust, and Lean~4) proves $\mathrm{cr} \ge \mathrm{req}$ for $I_2^{=} + 3 I_2^{\neq} + I_3$:
+\begin{itemize}
+  \item both strictly honest: $(1,0)/(0,1)$ has $\mathrm{cr} \ge 0 = \mathrm{req}$; $(0,0)$ is disconnected; $(1,1)$ forces $f_{un} = f_{nu} \ge 1$ by balance, hence cost $\ge 6$ and $\mathrm{cr} \ge 3 = w_{\mathrm{match}}$;
+  \item one strictly honest, one dishonest: set the dishonest variable to the opposite bit ($0$ matching violations), incurring $\le 2$ cycle disagreements always $\le \mathrm{cr}$;
+  \item both dishonest: set $(x_i^u, x_j^n)$ to the better of $\{(1,0), (0,1)\}$ ($0$ matching violations), paying $\min(v_{10}, v_{01}) \le 2$ cycle disagreements always $\le \mathrm{cr}$.
+\end{itemize}
+For arbitrary multiplicities $\ge 3$: if any cycle multiplicity $a, b, c, d \ge 3$, then balance $a + c = b + d$ implies $b + d \ge 3$ and $f_{un} + f_{nu} \ge 1$, giving $\mathrm{cr} \ge 2$; if $f_{un} \ge 3$ or $f_{nu} \ge 3$, then $\mathrm{cr} \ge 3 \ge 2$. Both cover every dishonest case ($\mathrm{req} \le 2$), and in the honest-equal case $a = d$ forces $f_{un} = f_{nu} \ge 3$, giving $\mathrm{cr} \ge 11 \ge 3$. (Remark: matching weight $w_{\mathrm{match}} = 2$ already suffices for the same no-crossing minimal-cut reduction below, while $w_{\mathrm{match}} = 3$ is the exact maximum credit supported by KLS's checker gadget.)
+
+For each ternary clause gadget $G_j^{3A}$~\cite[Sections~6.1--6.2, \texttt{fig:eqn3}]{karpinski2015new}, its directed arc set consists of $(s, s_j)_F$ and $(t_j, s)_F$ of weight $\lambda$, unit-weight internal arcs $s_j \to \{e_1, e_2, e_3\}$, $e_1 \to \{x^l, e_3, t_j\}$, $e_2 \to \{y^l, e_1, t_j\}$, $e_3 \to \{z^l, e_2, t_j\}$, $x^r \to e_2$, $y^r \to e_3$, $z^r \to e_1$, and the three contact forced-path pairs. Calling a contact with balanced multiplicities $(a, b, p, q, f_1, f_0)$ and excess $\mathrm{ex}_c := q + f_1 + b + f_0 - 2$ strictly honest iff $\mathrm{ex}_c = 0$, exhaustive enumeration over all $8$ honest assignments under $E_{\mathrm{tot}} = 0$ and all $32$ balanced dishonest contact configurations (Python, Rust, Lean~4) confirms local base cost $10 + \lambda$, zero connected out-degree-$1$ tours for unsatisfied honest clauses (with balance across $V_j^{3A}$ forcing $\mathrm{outdeg}(s_j) \ge 2$ whenever $\mathrm{outdeg}(t_j) \ge 2$), and credit $\ge$ total violations for every dishonest contact configuration (including multiplicities $\ge 3$, which always yield $\mathrm{ex}_c \ge 2 \ge \min(v_0, v_1) + 1$).
+
+\begin{theorem}[Certified $\tau = 5$ Weighted ATSP Amplifier and $66/65$ Hardness]\label{thm:atsp-66}
+For every $\varepsilon_1 \in (0, 1)$ and every integer $K > K_1^{\mathrm{ATSP}}(\varepsilon_1) := 3456 / c_{\mathrm{ATSP}}(\varepsilon_1)^3$ where $c_{\mathrm{ATSP}}(\varepsilon_1) := \min(\frac{59}{40}\varepsilon_1, \frac{1}{100})$, there exists a bijection $\pi \colon Q_0 \to Q_1$ on two cycles of length $6K$ ($\tau = 5$ checkers per contact) such that
+\[
+  |\delta_{\mathrm{cycle}}(S)| + 3|\delta_{\mathrm{match}}(S)| \;\ge\; \min\bigl(|S \cap C|,\, 2K - |S \cap C|\bigr) - \varepsilon_1 K
+\]
+for all $S \subseteq V_0 \sqcup V_1$. Instantiating KLS's directed gadgets on regular sign-balanced $2K$-occurrence instances ($m = \frac{2}{3}nK$ clauses, $n$ identical bi-wheels of length $6K$, $\frac{15}{2}m$ checker pairs) yields completeness $\le (32.5 + 2\lambda + O(\varepsilon_0 + 1/K))m$ and soundness $\ge (33 + 2\lambda - O(\varepsilon_0 + \varepsilon_1 + 1/L))m$, establishing ATSP NP-hardness $\frac{66}{65} - \delta$.
+\end{theorem}
+
+\begin{proof}
+For $\Delta_{\mathrm{ATSP}}(S) = |\delta_{\mathrm{cycle}}(S)| + 3|\delta_{\mathrm{match}}(S)| - |S \cap C|$, a minimal counterexample $S^*$ ($|S^* \cap C| \le K$, $\Delta_{\mathrm{ATSP}}(S^*) \le -\varepsilon_1 K < 0$) has $\delta_{\mathrm{match}}(S^*) = \emptyset$, no $0\text{-}1\text{-}0$ or $1\text{-}0\text{-}1$ contacts, and no $0\text{-}1\text{-}0$ checkers (kernel-proved in \texttt{GraphMinimalCut.lean}). Setting $x = a/(5K)$, interval counting and complement contact-to-checker pairing yield $\frac{1}{2}\varepsilon_1 \le x \le \frac{9}{10}$. Every bad $S^*$ satisfies $E^{|\delta_{\mathrm{cycle}}(S^*)|} C^{|S^* \cap C|} \ge (EC)^K$ ($E \in (0,1)$, $EC \le 1$); the trace bound $\Tr(T^K)^2 \le 16\lambda^{2K}$ and binomial entropy bound give expected bad count $\le 16(5K+1)\exp(K\Phi(x))$, where
+\[
+  \Phi(x) \;=\; 2\ln\lambda(E, C, U) - \ln(EC) + 5\bigl(-2x\ln U + x\ln x + (1-x)\ln(1-x)\bigr).
+\]
+On the small strip $0 < x \le \frac{1}{100}$, setting $y := \sqrt{x} \in (0, \frac{1}{10}]$, $E = y^2$, $C = y^{-2}$, $U = y$ ($U^2 = x$, giving exact entropy cancellation), and $\mathbf{v}(y) = [1,\, 2y^2,\, 2y^3,\, 1]^\top$, exact univariate Laurent verification proves $T(y)\mathbf{v}(y) \le (1 + y^2)\mathbf{v}(y)$ (all four row margins $> 0.57$), whence $\Phi(x) \le 2\ln(1+x) + 5(1-x)\ln(1-x) \le -\frac{59}{20}x$. On $[\frac{1}{100}, \frac{9}{10}]$, $10$ exact-rational intervals (\texttt{cert\_atsp\_66\_65.json}) certify $\Phi(x) \le -\frac{1}{100}$ at all endpoints (extending across each interval by convexity, \texttt{phi\_atsp\_convex\_interval}). Summing over $5K + 1 \le 6K$ values gives failure probability $\le 16(6K)^2 \cdot 6/(c_{\mathrm{ATSP}} K)^3 = 3456/(c_{\mathrm{ATSP}}^3 K) < 1$ for $K > K_1^{\mathrm{ATSP}}(\varepsilon_1)$. Combining the local credit bounds on each bi-wheel with majority rounding ($n\varepsilon_1 K = \frac{3}{2}\varepsilon_1 m$) gives soundness $(33 + 2\lambda - O(\varepsilon_0 + \varepsilon_1 + 1/L))m$, yielding $\frac{33}{32.5} - \delta = \frac{66}{65} - \delta$.
+\end{proof}
+
+\section{Triple-Check Verification and Lean~4 Formalization Coverage}
+
+All finite certificates, gadget enumerations, and analytic/combinatorial bridges are verified across four independent artifacts (repository: \texttt{\PaperRepoURL}):
+\begin{enumerate}
+  \item \textbf{Pure Python exact-rational verifiers (\texttt{fractions.Fraction}, zero floats, zero \texttt{assert}, run under \texttt{python3 -I -O}):} \texttt{verify\_tsp\_105\_104\_exact.py} ($1.55\text{s}$), \texttt{verify\_atsp\_66\_65\_exact.py} ($12\text{ms}$), and \texttt{verify\_kls\_g3a\_exact.py} ($20\text{ms}$).
+  \item \textbf{Offline-vendored Rust checked-\texttt{u128}/\texttt{i128} verifiers (\texttt{rustc 1.96.0}, \texttt{overflow-checks = true}, zero floats, zero warnings):} \texttt{verify\_tsp\_105\_104} ($30\text{ms}$) and \texttt{verify\_atsp\_66\_65} ($1\text{ms}$).
+  \item \textbf{Zero-dependency Lean~4 finite-certificate suite (\texttt{lean\_kernel/}, \texttt{leanprover/lean4:v4.14.0}):} Kernel-checks all Stage~4A finite predicates (\texttt{cert\_bundle\_105\_104}, \texttt{cert\_bundle\_graphic\_241\_240}, \texttt{cert\_bundle\_atsp\_66\_65}) with \emph{zero axioms}, zero \texttt{sorry}, and zero \texttt{native\_decide}; mechanical JSON-to-Lean equality is verified by \texttt{scripts/check\_json\_lean\_eq.py}.
+  \item \textbf{Lean~4 + Mathlib formalization (\texttt{lean\_mathlib/}, \texttt{MathForgeTsp}, Mathlib \texttt{v4.14.0}, $62$ exported theorems):} Clean root-package cold build with zero warnings, zero \texttt{sorry}, zero \texttt{native\_decide}, zero custom \texttt{axiom}/\texttt{opaque}, and all $62$ theorems depending strictly on standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+\end{enumerate}
+
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{6.7cm} l p{5.6cm}}
+\toprule
+Proof Component & Status & Artifact / Scope \\
+\midrule
+Real $\ln$, $-H(x)$, $e^u$, binomial entropy lower bound & \textbf{kernel-proved} & \texttt{RealLogBridge.lean} (11 thms) \\
+Real $4\times 4$ $\Tr(T^K) \le 4\lambda^K$, convexity, split Laurent & \textbf{kernel-proved} & \texttt{TransferMatrixBridge.lean} (16 thms) \\
+Specified-endpoint Metric Path TSP duplication (Cor.~\ref{cor:path-tsp}) & \textbf{kernel-proved} & \texttt{PathTspCorollary.lean} (8 thms) \\
+Concrete bi-cycle minimal-cut pruning, corners, $1/\binom{N}{a}$ & \textbf{kernel-proved} & \texttt{GraphMinimalCut.lean} (16 thms) \\
+Graphic $3$-edge-path \texttt{SimpleGraph}, 5 patterns, factor 8, projection & \textbf{kernel-proved} & \texttt{GraphicLift.lean} (10 thms) \\
+72 boxes, 10 ATSP intervals, Laurent strips, 936/34/32/8 gadgets & \textbf{kernel-checked cert} & \texttt{lean\_kernel/} (0 axioms) + Py + Rust \\
+Automaton-to-walk injection, concrete $G$/$G_A$ wiring, $M$-link closure, CC22 Thm~2 & \textbf{paper-only} & Sections~2--4 of this manuscript \\
+\bottomrule
+\end{tabular}
+\caption{Verbatim summary of \texttt{FORMALIZATION\_COVERAGE\_LEDGER.md}. Only Corollary~\ref{cor:path-tsp}'s metric-reduction equivalence has all dependencies kernel-proved; full NP-hardness theorems combine kernel-proved analytic/combinatorial theorems, kernel-checked finite certificates, and paper-level graph/CSP reductions.}
+\label{tab:coverage}
+\end{table}
+
+\paragraph{AI Assistance Disclosure.}
+\PaperAIDisclosure
+
+\begin{thebibliography}{11}
+\bibitem{berman1999some} P.~Berman and M.~Karpinski, \emph{On some tighter inapproximability results}, Proc.\ 26th ICALP (1999), LNCS~1644, 200--209.
+\bibitem{chlebik2003approximation} M.~Chleb\'{\i}k and J.~Chleb\'{\i}kov\'a, \emph{Inapproximability results for bounded variants of optimization problems}, Proc.\ 14th FCT (2003), LNCS~2751, 27--38.
+\bibitem{chlebik2022weighted} M.~Chleb\'{\i}k and J.~Chleb\'{\i}kov\'a, \emph{Weighted amplifiers and inapproximability results for Travelling Salesman problem}, J.\ Comb.\ Optim.\ \textbf{43} (2022), 1368--1390 (online 2020; DOI \texttt{10.1007/s10878-020-00659-0}).
+\bibitem{hastad2001optimal} J.~H\aa stad, \emph{Some optimal inapproximability results}, J.\ ACM \textbf{48}(4) (2001), 798--859.
+\bibitem{karpinski2015new} M.~Karpinski, M.~Lampis, and R.~Schmied, \emph{New inapproximability bounds for TSP}, J.\ Comput.\ Syst.\ Sci.\ \textbf{81}(8) (2015), 1665--1677 (\texttt{arXiv:1303.6437v2}).
+\bibitem{karpinski2015graphic} M.~Karpinski and R.~Schmied, \emph{Approximation hardness of graphic TSP on cubic graphs}, RAIRO--Oper.\ Res.\ \textbf{49}(4) (2015), 651--668 (DOI \texttt{10.1051/ro/2014062}).
+\bibitem{lampis2014improved} M.~Lampis, \emph{Improved inapproximability for TSP}, Theory of Computing \textbf{10}(9) (2014), 217--236 (APPROX 2012).
+\bibitem{liu2026beta} P.~Liu, J.~Spalding-Jamieson, and D.~W.~Zheng, \emph{Improved approximation and hardness bounds for $\beta$-TSP}, \texttt{arXiv:2611.09421v1}, Nov.\ 6, 2026.
+\bibitem{nagda2026reinforced} A.~Nagda, P.~Raghavan, and A.~Thakurta, \emph{Reinforced generation of combinatorial structures: hardness of approximation}, \texttt{arXiv:2509.18057v7}, Mar.\ 9, 2026.
+\bibitem{papadimitriou2006approximability} C.~H.~Papadimitriou and S.~Vempala, \emph{On the approximability of the traveling salesman problem}, Combinatorica \textbf{26}(1) (2006), 101--120 (STOC 2000).
+\bibitem{traub2022reducing} V.~Traub, J.~Vygen, and R.~Zenklusen, \emph{Reducing Path TSP to TSP}, SIAM J.\ Comput.\ \textbf{51}(3) (2022), STOC20-24--STOC20-53 (STOC 2020; \texttt{arXiv:1907.10376}).
+\end{thebibliography}
