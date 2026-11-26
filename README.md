@@ -1,5 +1,7 @@
 # TSP Inapproximability Verification and Formalization Bundle
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24550847.svg)](https://doi.org/10.5281/zenodo.24550847)
+
 Machine-checked certificates, offline-reproducible Python and Rust verifiers, Lean 4 formalizations (`lean_kernel/` and `lean_mathlib/`), and arXiv manuscript source for:
 
 - **Asymmetric TSP (ATSP):** `66/65 - delta` (vs. published `75/74`, Karpinski–Lampis–Schmied 2015, `+13.85%` excess above 1).
