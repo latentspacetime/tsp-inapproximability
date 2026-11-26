@@ -1,0 +1,23 @@
+{
+  "upload_type": "software",
+  "access_right": "open",
+  "title": "Improved Inapproximability Bounds for Metric, Graphic, and Asymmetric TSP via Stratified Weighted Amplifiers and Machine-Checked Certificates",
+  "description": "Manuscript PDF, arXiv source tarball, exact-rational Python and checked-integer Rust verifiers, zero-dependency Lean 4 finite-certificate suite, and Lean 4 + Mathlib formalization (62 exported theorems, zero sorry, zero native_decide) establishing NP-hardness of approximation bounds of 66/65 - delta for Asymmetric TSP, 105/104 - delta for Symmetric Metric TSP, 241/240 - delta for Unrestricted Graphic TSP, and 105/104 - delta for Specified-Endpoint Metric Path TSP.",
+  "license": "mit",
+  "creators": [
+    {
+      "name": "Lavergne, Adrian",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "keywords": [
+    "Traveling Salesman Problem",
+    "Asymmetric TSP",
+    "Graphic TSP",
+    "Hardness of Approximation",
+    "Inapproximability",
+    "Lean 4",
+    "Formal Verification",
+    "Machine-Checked Proofs"
+  ]
+}
