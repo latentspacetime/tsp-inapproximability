@@ -650,6 +650,36 @@ theorem lnRatio_sound (num den : Nat) (hnum : 0 < num) (hden : 0 < den)
   simp only [FixI.add, Int.cast_add, add_div]
   exact ⟨add_le_add hred.1 hlog2.1, add_le_add hred.2 hlog2.2⟩
 
+/-- Checked rational log reduction: returns `none` whenever `reduceToUnit num den`
+    does not land inside `[1/2, 2]`, eliminating any finite fallback unsoundness. -/
+def inReducedRange (num den : Nat) : Bool :=
+  decide (0 < num ∧ 0 < den ∧ den ≤ 2 * num ∧ num ≤ 2 * den)
+
+def lnRatioChecked (num den : Nat) : Option FixI :=
+  let r := reduceToUnit num den
+  if inReducedRange r.1 r.2.1 then
+    some ((lnReduced r.1 r.2.1).add (LN2_I.scaleInt r.2.2))
+  else
+    none
+
+/-- Unconditional soundness of `lnRatioChecked`: if `lnRatioChecked num den = some fi`,
+    then `fi` provably encloses `Real.log (num / den)` with NO external range hypothesis! -/
+theorem lnRatioChecked_sound (num den : Nat) (hnum : 0 < num) (hden : 0 < den)
+    (fi : FixI) (hchk : lnRatioChecked num den = some fi) :
+    (fi.lo : ℝ) / (SCALE : ℝ) ≤ Real.log ((num : ℝ) / (den : ℝ)) ∧
+    Real.log ((num : ℝ) / (den : ℝ)) ≤ (fi.hi : ℝ) / (SCALE : ℝ) := by
+  unfold lnRatioChecked at hchk
+  set r := reduceToUnit num den
+  by_cases hr : inReducedRange r.1 r.2.1 = true
+  · rw [if_pos hr] at hchk
+    injection hchk with hfi
+    rw [← hfi]
+    unfold inReducedRange at hr
+    simp only [decide_eq_true_eq] at hr
+    exact lnRatio_sound num den hnum hden ⟨hr.2.2.1, hr.2.2.2⟩
+  · rw [if_neg hr] at hchk
+    cases hchk
+
 /-- Real-analysis soundness of `negHUpper`: for `x ∈ [0, 1]` whose reduced numerator/denominator
     ratios land in `[1/2, 2]`, `negBinEntropy (x.num / x.den) ≤ negHUpper x / SCALE`. -/
 theorem negHUpper_sound (x : Q)

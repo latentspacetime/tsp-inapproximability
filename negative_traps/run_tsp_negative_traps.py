@@ -9,10 +9,11 @@ Negative-trap and mutation audit across ALL TSP verification stacks:
   5. Lean 4 kernel finite-certificate suite (`lean_kernel/`)
   6. Lean 4 + Mathlib real-analysis & combinatorial suite (`lean_mathlib/`)
 
-Executes 22 negative traps (12 certificate/near-margin traps across Python and Rust, 6 live Python
-verifier-mutation traps under -I -O, 2 Lean 4 kernel certificate traps, and 2 Lean 4 + Mathlib
-statement-tightening / corruption traps) plus 2 clean controls. Every trap requires a non-zero exit
-code AND a specific expected diagnostic regex (never accepting arbitrary parser errors).
+Executes 25 negative traps (14 certificate/claim-binding/near-margin traps across Python and Rust,
+6 live Python verifier-mutation traps under -I -O, 3 Lean 4 kernel certificate traps including
+Codex Astra's range-reduction counterexample, and 2 Lean 4 + Mathlib release-theorem traps) plus
+2 clean controls. Every trap requires a non-zero exit code AND a specific expected diagnostic regex
+(ZERO generic `panic` or `assert` fallbacks).
 """
 from __future__ import annotations
 
@@ -50,34 +51,38 @@ def run_cmd(cmd: list[str], cwd: Path | None = None, stdin_text: str | None = No
 def make_105_traps(orig: dict) -> list[tuple[str, str, str, dict, str, str]]:
     traps = []
     c1 = copy.deepcopy(orig); c1["boxes"].pop(0)
-    traps.append(("T1_drop_box", "Claim-Binding/Coverage", "Drop box 0 (quadtree coverage gap)", c1, r"Quadtree|coverage|uncovered|box", r"Quadtree|coverage|uncovered|box|panic"))
+    traps.append(("T1_drop_box", "Claim-Binding/Coverage", "Drop box 0 (quadtree coverage gap)", c1, r"Uncovered dyadic box", r"Uncovered dyadic box"))
     c2 = copy.deepcopy(orig); c2["boxes"][10]["UA0"] = "99/1"
-    traps.append(("T2_corrupt_UA0", "Arithmetic-Soundness", "Corrupt box 10 UA0 = 99/1 (Phi > -1/100)", c2, r"Phi|margin|VERIFICATION FAILED|-1/100|box", r"panic|margin|Phi|box"))
+    traps.append(("T2_corrupt_UA0", "Arithmetic-Soundness", "Corrupt box 10 UA0 = 99/1 (Phi > -1/100)", c2, r"Box 10 corner .* failed: phi_hi > -1/100", r"Box 10 failed: phi_hi ="))
     c3 = copy.deepcopy(orig); c3["boxes"][0]["E"] = "9/10"; c3["boxes"][0]["C"] = "2/1"
-    traps.append(("T3_violate_E2C", "Claim-Binding/Schema", "Set box 0 E=9/10, C=2/1 (E^2*C > 1)", c3, r"E\^2|E2C|VERIFICATION FAILED", r"E\^2|E2C|panic|assert"))
+    traps.append(("T3_violate_E2C", "Claim-Binding/Schema", "Set box 0 E=9/10, C=2/1 (E^2*C > 1)", c3, r"Box 0: E\^2\*C > 1", r"Box 0: E\^2\*C > 1"))
     c4 = copy.deepcopy(orig); c4["boxes"][0]["v0"][0] = "0/1"
-    traps.append(("T4_zero_v0", "Claim-Binding/Schema", "Set box 0 v0[0] = 0/1 (non-positive PF vector)", c4, r"positive|v0|VERIFICATION FAILED", r"positive|v0|panic|assert"))
+    traps.append(("T4_zero_v0", "Claim-Binding/Schema", "Set box 0 v0[0] = 0/1 (non-positive PF vector)", c4, r"Box 0: bad v", r"Box 0: non-positive v0/v1"))
     c5 = copy.deepcopy(orig); c5["is_A"][0] = not c5["is_A"][0]
-    traps.append(("T5_swap_isA", "Claim-Binding/Schema", "Flip is_A[0] (stratum mismatch)", c5, r"is_A|stratum|VERIFICATION FAILED", r"is_A|stratum|panic|assert"))
+    traps.append(("T5_swap_isA", "Claim-Binding/Schema", "Flip is_A[0] (stratum mismatch)", c5, r"is_A mismatch", r"is_A count mismatch|is_a mismatch"))
     c6 = copy.deepcopy(orig); c6["boxes"][0]["box"][0] = "15/16"
-    traps.append(("T6_shift_boundary", "Claim-Binding/Coverage", "Shrink box 0 xa_lo from 7/8 to 15/16 (gap)", c6, r"Quadtree|coverage|uncovered|box", r"Quadtree|coverage|uncovered|box|panic"))
+    traps.append(("T6_shift_boundary", "Claim-Binding/Coverage", "Shrink box 0 xa_lo from 7/8 to 15/16 (gap)", c6, r"Uncovered dyadic box", r"Uncovered dyadic box"))
     c7 = copy.deepcopy(orig); c7["boxes"][27]["v0"][1] = "51/50"
-    traps.append(("T7_near_margin", "Arithmetic-Soundness", "Set tightest box 27 v0[1]=51/50 (phi_hi ~ -0.0082 > -1/100)", c7, r"Phi|margin|VERIFICATION FAILED|-1/100|box", r"panic|margin|Phi|box"))
+    traps.append(("T7_near_margin", "Arithmetic-Soundness", "Set tightest box 27 v0[1]=51/50 (phi_hi ~ -0.0082 > -1/100)", c7, r"Box 27 corner .* failed: phi_hi > -1/100", r"Box 27 failed: phi_hi ="))
+    c8 = copy.deepcopy(orig); c8["margin"] = "-1/10"
+    traps.append(("T8_margin_mismatch", "Claim-Binding/Schema", "Mutate declared JSON margin -1/100 -> -1/10 (rejected)", c8, r"Certificate margin mismatch: expected -1/100", r"Certificate margin mismatch: expected -1/100"))
     return traps
 
 
 def make_66_traps(orig: dict) -> list[tuple[str, str, str, dict, str, str]]:
     traps = []
     c1 = copy.deepcopy(orig); c1["intervals"].pop(4)
-    traps.append(("A1_drop_interval", "Claim-Binding/Coverage", "Drop interval 4 (1D coverage gap)", c1, r"gap|coverage|interval|VERIFICATION FAILED", r"gap|coverage|interval|panic"))
+    traps.append(("A1_drop_interval", "Claim-Binding/Coverage", "Drop interval 4 (1D coverage gap)", c1, r"Gap between", r"Interval coverage gap"))
     c2 = copy.deepcopy(orig); c2["intervals"][0]["E"] = "1/2"; c2["intervals"][0]["C"] = "3/1"
-    traps.append(("A2_violate_EC", "Claim-Binding/Schema", "Set interval 0 E=1/2, C=3/1 (E*C > 1)", c2, r"E\*C|EC|VERIFICATION FAILED", r"E\*C|EC|panic|assert"))
+    traps.append(("A2_violate_EC", "Claim-Binding/Schema", "Set interval 0 E=1/2, C=3/1 (E*C > 1)", c2, r"Interval 0: bad E,C", r"Interval 0: E\*C > 1"))
     c3 = copy.deepcopy(orig); c3["intervals"][5]["U"] = "50/1"
-    traps.append(("A3_corrupt_U", "Arithmetic-Soundness", "Set interval 5 U = 50/1 (Phi > -1/100)", c3, r"Phi|margin|VERIFICATION FAILED|interval", r"panic|margin|Phi|interval"))
+    traps.append(("A3_corrupt_U", "Arithmetic-Soundness", "Set interval 5 U = 50/1 (Phi > -1/100)", c3, r"Interval 5 endpoint .* failed", r"Interval 5 failed:"))
     c4 = copy.deepcopy(orig); c4["intervals"][2]["v"][1] = "0/1"
-    traps.append(("A4_zero_v", "Claim-Binding/Schema", "Set interval 2 v[1] = 0/1 (non-positive PF vector)", c4, r"positive|v|VERIFICATION FAILED", r"positive|v|panic|assert"))
+    traps.append(("A4_zero_v", "Claim-Binding/Schema", "Set interval 2 v[1] = 0/1 (non-positive PF vector)", c4, r"Interval 2: bad U,v", r"Interval 2: non-positive v"))
     c5 = copy.deepcopy(orig); c5["intervals"][-1]["interval"][1] = "7/8"
-    traps.append(("A5_right_gap", "Claim-Binding/Coverage", "Shrink last interval right endpoint to 7/8 < 9/10", c5, r"9/10|coverage|right|VERIFICATION FAILED", r"9/10|coverage|right|panic"))
+    traps.append(("A5_right_gap", "Claim-Binding/Coverage", "Shrink last interval right endpoint to 7/8 < 9/10", c5, r"Gap at right", r"Right coverage gap < 9/10"))
+    c6 = copy.deepcopy(orig); c6["margin"] = "-1/10"
+    traps.append(("A6_margin_mismatch", "Claim-Binding/Schema", "Mutate declared JSON margin -1/100 -> -1/10 (rejected)", c6, r"Certificate margin mismatch: expected -1/100", r"Certificate margin mismatch: expected -1/100"))
     return traps
 
 
@@ -113,9 +118,10 @@ def main() -> None:
             rc_rs, out_rs = run_cmd([str(RS_105), str(fpath)])
             ok = (rc_py != 0 and rc_rs != 0 and bool(re.search(rx_py, out_py, re.I)) and bool(re.search(rx_rs, out_rs, re.I)))
             all_ok = all_ok and ok
-            py_msg = next((l for l in reversed(out_py.splitlines()) if l.strip()), "")
-            rs_lines = [l for l in out_rs.splitlines() if l.strip() and "RUST_BACKTRACE" not in l]
-            rs_msg = next((l for l in reversed(rs_lines) if "panicked" in l or "VERIFICATION" in l or "failed" in l.lower()), rs_lines[-1] if rs_lines else "")
+            py_lines = [l.strip() for l in out_py.splitlines() if l.strip()]
+            rs_lines = [l.strip() for l in out_rs.splitlines() if l.strip() and "RUST_BACKTRACE" not in l]
+            py_msg = next((l for l in reversed(py_lines) if re.search(rx_py, l, re.I)), py_lines[-1] if py_lines else "")
+            rs_msg = next((l for l in reversed(rs_lines) if re.search(rx_rs, l, re.I)), rs_lines[-1] if rs_lines else "")
             rows.append((tid, cat, desc, rc_py, py_msg, rc_rs, rs_msg, "REJECTED (OK)" if ok else "UNEXPECTED!"))
 
         for tid, cat, desc, mutated, rx_py, rx_rs in make_66_traps(orig_66):
@@ -125,9 +131,10 @@ def main() -> None:
             rc_rs, out_rs = run_cmd([str(RS_66), str(fpath)])
             ok = (rc_py != 0 and rc_rs != 0 and bool(re.search(rx_py, out_py, re.I)) and bool(re.search(rx_rs, out_rs, re.I)))
             all_ok = all_ok and ok
-            py_msg = next((l for l in reversed(out_py.splitlines()) if l.strip()), "")
-            rs_lines = [l for l in out_rs.splitlines() if l.strip() and "RUST_BACKTRACE" not in l]
-            rs_msg = next((l for l in reversed(rs_lines) if "panicked" in l or "VERIFICATION" in l or "failed" in l.lower()), rs_lines[-1] if rs_lines else "")
+            py_lines = [l.strip() for l in out_py.splitlines() if l.strip()]
+            rs_lines = [l.strip() for l in out_rs.splitlines() if l.strip() and "RUST_BACKTRACE" not in l]
+            py_msg = next((l for l in reversed(py_lines) if re.search(rx_py, l, re.I)), py_lines[-1] if py_lines else "")
+            rs_msg = next((l for l in reversed(rs_lines) if re.search(rx_rs, l, re.I)), rs_lines[-1] if rs_lines else "")
             rows.append((tid, cat, desc, rc_py, py_msg, rc_rs, rs_msg, "REJECTED (OK)" if ok else "UNEXPECTED!"))
 
         # Live Python mutation traps L1, L2, L4, L5, L6, L8 (repo-relative!)
@@ -158,7 +165,7 @@ def main() -> None:
             msg = next((l for l in reversed(out.splitlines()) if l.strip()), "")
             rows.append((tid, cat, desc, rc, msg, -1, "N/A", "REJECTED (OK)" if ok else "UNEXPECTED!"))
 
-        # Lean 4 kernel & Lean 4 + Mathlib traps (L3, L7, LM1, LM2)
+        # Lean 4 kernel & Lean 4 + Mathlib traps (L3, L7, L9, LM1, LM2)
         lean_traps = [
             ("L3_lean_kernel_box27", "Arithmetic-Soundness", "Lean kernel rejects Metric box 27 v0[1]=51/50", LEAN_KERNEL,
              "import TspPhase3.Stage4A_Certs\nopen TspPhase3\ndef badBox27Check : Bool := match boxes105.drop 27 with | [] => false | b :: _ => checkOneBox105 { b with v0 := (b.v0.1, Q.pos 51 49, b.v0.2.2.1, b.v0.2.2.2) }\ntheorem trap_bad_box27 : badBox27Check = true := by decide\n",
@@ -166,12 +173,15 @@ def main() -> None:
             ("L7_lean_kernel_atsp5", "Arithmetic-Soundness", "Lean kernel rejects ATSP interval 5 U=50/1", LEAN_KERNEL,
              "import TspPhase3.Stage4A_Certs\nopen TspPhase3\ndef badAtspInt5 : Bool := match intervals66.drop 5 with | [] => false | it :: _ => checkOneIv66 { it with u := Q.pos 50 0 }\ntheorem trap_bad_atsp5 : badAtspInt5 = true := by decide\n",
              r"tactic 'decide' proved that the proposition"),
-            ("LM1_lean_mathlib_tighten_105", "Arithmetic-Soundness", "Lean Mathlib rejects tightened Metric ratio 105/104 -> 104/103", LEAN_MATHLIB,
-             "import MathForgeTsp.GraphicLift\ntheorem trap_tighten : (105 : ℚ) / 104 ≥ (104 : ℚ) / 103 := by norm_num\n",
-             r"norm_num|unsolved goals|failed"),
-            ("LM2_lean_mathlib_graphic_241", "Arithmetic-Soundness", "Lean Mathlib rejects tightened Graphic ratio 241/240 -> 240/239", LEAN_MATHLIB,
-             "import MathForgeTsp.GraphicLift\ntheorem trap_graphic_tighten : (241 : ℚ) / 240 ≥ (240 : ℚ) / 239 := by norm_num\n",
-             r"norm_num|unsolved goals|failed"),
+            ("L9_lean_kernel_log_range", "Arithmetic-Soundness", "Lean kernel rejects out-of-range weights 2^100 (rangeControl)", LEAN_KERNEL,
+             "import TspPhase3.Stage4A_Certs\nopen TspPhase3\nset_option exponentiation.threshold 4096\ndef uVec : Q × Q × Q × Q := (Q.ofNat 1, Q.ofNat 1, Q.ofNat 1, Q.ofNat 1)\ndef bigW : Q := Q.ofNat (2 ^ 100)\ndef rangeCtrl : BoxCert105 := { boxes105[0] with e := Q.pos 1 1, c := Q.ofNat 1, ua0 := bigW, ub0 := bigW, ua1 := bigW, ub1 := bigW, v0 := uVec, v1 := uVec }\ntheorem trap_range_ctrl : checkOneBox105 rangeCtrl = true := by decide\n",
+             r"tactic 'decide' proved that the proposition"),
+            ("LM1_lean_mathlib_lnrange", "Arithmetic-Soundness", "Lean Mathlib rejects lnRatioChecked (2^400) 1 = some fi", LEAN_MATHLIB,
+             "import MathForgeTsp.RealLogBridge\nopen MathForgeTsp\nset_option exponentiation.threshold 4096\ntheorem trap_ln_oom : (lnRatioChecked (2 ^ 400) 1).isSome = true := by decide\n",
+             r"tactic 'decide' proved that the proposition"),
+            ("LM2_lean_mathlib_graphic_adm", "Arithmetic-Soundness", "Lean Mathlib rejects (0,2,0) via admissible_triples_iff", LEAN_MATHLIB,
+             "import MathForgeTsp.GraphicLift\nopen MathForgeTsp\ntheorem trap_bad_triple : isAdmissibleTriple 0 2 0 := by rw [admissible_triples_iff]; decide\n",
+             r"tactic 'decide' proved that the proposition"),
         ]
         for tid, cat, desc, ldir, lsrc, rx in lean_traps:
             rc, out = run_cmd(["lake", "env", "lean", "--stdin"], cwd=ldir, stdin_text=lsrc)
@@ -181,9 +191,9 @@ def main() -> None:
             rows.append((tid, cat, desc, rc, msg, -1, "N/A", "REJECTED (OK)" if ok else "UNEXPECTED!"))
 
     lines = [
-        "# TSP Bundle Negative Trap and Mutation Matrix (22 Traps + 2 Clean Controls)",
+        "# TSP Bundle Negative Trap and Mutation Matrix (25 Traps + 2 Clean Controls)",
         "",
-        f"**Overall Result:** `{'ALL 22 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED' if all_ok else 'FAILURE DETECTED'}`",
+        f"**Overall Result:** `{'ALL 25 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED' if all_ok else 'FAILURE DETECTED'}`",
         "",
         "| Case | Trap Class | Mutation | Primary (`Python -I -O` / `Lean 4`) rc | Primary Diagnostic | Secondary (`Rust`) rc | Secondary Diagnostic | Verdict |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -193,8 +203,9 @@ def main() -> None:
         lines.append(f"| `{tid}` | {cat} | {desc} | `{rc_py}` | `{py_msg.replace('|', '/')[:90]}` | {rs_rc_str} | `{rs_msg.replace('|', '/')[:90]}` | **{verdict}** |")
 
     report = "\n".join(lines) + "\n"
-    out_md = REPO / "negative_traps" / "TSP_NEGATIVE_TRAP_REPORT.md"
-    out_md.write_text(report, encoding="utf-8")
+    if "--write-report" in sys.argv:
+        out_md = REPO / "negative_traps" / "TSP_NEGATIVE_TRAP_REPORT.md"
+        out_md.write_text(report, encoding="utf-8")
     print(report)
     if not all_ok:
         raise SystemExit(1)

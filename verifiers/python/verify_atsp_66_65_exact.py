@@ -215,7 +215,9 @@ def main() -> None:
     require(int(cert["seg_len"]) == 5 and int(cert["s_contacts"]) == 1 and int(cert["P_checkers"]) == 5, "Bad params")
     delta0 = Fraction(cert["delta0"])
     upper_x = Fraction(cert["upper_x"])
+    margin = Fraction(cert["margin"])
     require(delta0 == Fraction(1, 100) and upper_x == Fraction(9, 10), "Bad domain")
+    require(margin == Fraction(-1, 100), f"Certificate margin mismatch: expected -1/100, got {margin}")
 
     ivs = [(Fraction(it["interval"][0]), Fraction(it["interval"][1])) for it in cert["intervals"]]
     n_iv = check_1d_coverage(ivs, delta0, upper_x)

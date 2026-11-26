@@ -258,6 +258,7 @@ struct CertFile {
     p_checkers: i128,
     delta0: String,
     upper_x: String,
+    margin: String,
     intervals: Vec<IvCert>,
 }
 
@@ -491,8 +492,10 @@ fn main() {
     assert_eq!(cert.p_checkers, 5);
     let delta0 = Rat::parse(&cert.delta0);
     let upper_x = Rat::parse(&cert.upper_x);
-    assert_eq!(delta0, Rat::new(1, 100));
-    assert_eq!(upper_x, Rat::new(9, 10));
+    let margin = Rat::parse(&cert.margin);
+    assert_eq!(delta0, Rat::new(1, 100), "delta0 mismatch");
+    assert_eq!(upper_x, Rat::new(9, 10), "upper_x mismatch");
+    assert_eq!(margin, Rat::new(-1, 100), "Certificate margin mismatch: expected -1/100");
 
     let mut ivs: Vec<(Rat, Rat)> = cert.intervals.iter().map(|it| (Rat::parse(&it.interval[0]), Rat::parse(&it.interval[1]))).collect();
     ivs.sort_by(|a, b| {
@@ -500,13 +503,13 @@ fn main() {
         else if a.0.cmp_lt(b.0) { std::cmp::Ordering::Less }
         else { std::cmp::Ordering::Greater }
     });
-    assert!(ivs[0].0.cmp_le(delta0));
+    assert!(ivs[0].0.cmp_le(delta0), "Left coverage gap");
     let mut cur = ivs[0].0;
     for &(lo, hi) in &ivs {
-        assert!(lo.cmp_lt(hi) && lo.cmp_le(cur));
+        assert!(lo.cmp_lt(hi) && lo.cmp_le(cur), "Interval coverage gap");
         if cur.cmp_lt(hi) { cur = hi; }
     }
-    assert!(upper_x.cmp_le(cur));
+    assert!(upper_x.cmp_le(cur), "Right coverage gap < 9/10");
     println!("  [Check A] 1D interval coverage of [1/100, 9/10]: PASS ({} intervals, 0 gaps)", ivs.len());
 
     let ln2 = ln_reduced_u128(2, 1);
@@ -519,10 +522,10 @@ fn main() {
         let c = Rat::parse(&it.c);
         let u = Rat::parse(&it.u);
         let v = [Rat::parse(&it.v[0]), Rat::parse(&it.v[1]), Rat::parse(&it.v[2]), Rat::parse(&it.v[3])];
-        assert!(Rat::new(0, 1).cmp_lt(e) && e.cmp_lt(Rat::new(1, 1)));
+        assert!(Rat::new(0, 1).cmp_lt(e) && e.cmp_lt(Rat::new(1, 1)), "Interval {}: E out of (0,1)", idx);
         let ec = e.mul(c);
-        assert!(c.n > 0 && ec.cmp_le(Rat::new(1, 1)) && u.n > 0);
-        for z in &v { assert!(z.n > 0); }
+        assert!(c.n > 0 && ec.cmp_le(Rat::new(1, 1)) && u.n > 0, "Interval {}: E*C > 1 or non-positive C/U", idx);
+        for z in &v { assert!(z.n > 0, "Interval {}: non-positive v entry", idx); }
 
         let l_lam_hi = exact_upper_ln_lam(5, e, c, u, &v, ln2);
         let l_ec_lo = ln_rat(ec, ln2).lo;

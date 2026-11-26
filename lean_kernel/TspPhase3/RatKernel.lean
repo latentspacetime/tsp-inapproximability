@@ -140,12 +140,41 @@ def reduceToUnit (num den : Nat) : Nat × Nat × Int :=
   let (n3, d3, m3) := reduceStride 2 4 6 n2 d2 m2
   reduceStride 1 2 4 n3 d3 m3
 
+def inReducedRange (num den : Nat) : Bool :=
+  decide (0 < num ∧ 0 < den ∧ den ≤ 2 * num ∧ num ≤ 2 * den)
+
+def lnRatioChecked (num den : Nat) : Option FixI :=
+  let (n', d', m) := reduceToUnit num den
+  if inReducedRange n' d' then
+    some ((lnReduced n' d').add (LN2_I.scaleInt m))
+  else
+    none
+
+def lnQChecked (q : Q) : Option FixI :=
+  if q.num > 0 then lnRatioChecked q.num.natAbs q.den else none
+
 def lnRatio (num den : Nat) : FixI :=
   let (n', d', m) := reduceToUnit num den
   (lnReduced n' d').add (LN2_I.scaleInt m)
 
 def lnQ (q : Q) : FixI :=
   lnRatio q.num.natAbs q.den
+
+/-- Checked upper bound on -H(x) = x ln x + (1-x) ln(1-x) in SCALE units for x in [0, 1].
+    Returns `none` if x is outside [0, 1] or if any log reduction fails `inReducedRange`. -/
+def negHUpperChecked (x : Q) : Option Int :=
+  if x.num < 0 || !x.leBool (Q.ofNat 1) then none
+  else if x.num == 0 || x.eqBool (Q.ofNat 1) then some 0
+  else
+    let oneM := (Q.ofNat 1).sub x
+    match lnQChecked x, lnQChecked oneM with
+    | some lx, some l1 =>
+      if lx.hi > 0 || l1.hi > 0 then some SCALE_I
+      else
+        let t1 := Int.ofNat (mulDivFloor x.num.natAbs lx.hi.natAbs x.den)
+        let t2 := Int.ofNat (mulDivFloor oneM.num.natAbs l1.hi.natAbs oneM.den)
+        some (Int.neg (t1 + t2))
+    | _, _ => none
 
 /-- Upper bound on -H(x) = x ln x + (1-x) ln(1-x) in SCALE units for x in [0, 1].
     Includes explicit sign guard (returns conservative +SCALE_I if either log upper bound were positive). -/

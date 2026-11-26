@@ -404,8 +404,10 @@ def main() -> None:
     cert = json.loads(cert_path.read_text(), parse_float=str)
     delta0 = Fraction(cert["delta0"])
     upper_sum = Fraction(cert["upper_sum"])
+    margin = Fraction(cert["margin"])
     require(delta0 == Fraction(1, 100), f"Expected delta0=1/100, got {delta0}")
     require(upper_sum == Fraction(25, 14), f"Expected upper_sum=25/14, got {upper_sum}")
+    require(margin == Fraction(-1, 100), f"Certificate margin mismatch: expected -1/100, got {margin}")
     boxes_set = {tuple(Fraction(s) for s in b["box"]) for b in cert["boxes"]}
     require(len(boxes_set) > 0 and len(boxes_set) == len(cert["boxes"]), "Duplicate or empty boxes")
 

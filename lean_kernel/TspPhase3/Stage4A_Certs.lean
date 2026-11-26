@@ -83,7 +83,7 @@ def applySegRev (w : Nat × Nat × Nat × Nat)
     else stepChN acc en ed ubn ubd eubn eubd
   ) w0
 
-def upperLnLam105 (e c ua ub : Q) (v : Q × Q × Q × Q) : Int :=
+def upperLnLam105 (e c ua ub : Q) (v : Q × Q × Q × Q) : Option Int :=
   let en := e.num.natAbs; let ed := e.den
   let cn := c.num.natAbs; let cd := c.den
   let uan := ua.num.natAbs; let uad := ua.den
@@ -104,7 +104,9 @@ def upperLnLam105 (e c ua ub : Q) (v : Q × Q × Q × Q) : Int :=
   let (mn01, md01) := maxRatio2 (w3.1 * v0.den) (W_SCALE * v0.num.natAbs) (w3.2.1 * v1.den) (W_SCALE * v1.num.natAbs)
   let (mn23, md23) := maxRatio2 (w3.2.2.1 * v2.den) (W_SCALE * v2.num.natAbs) (w3.2.2.2 * v3.den) (W_SCALE * v3.num.natAbs)
   let (mn, md) := maxRatio2 mn01 md01 mn23 md23
-  (lnRatio mn md).hi
+  match lnRatioChecked mn md with
+  | some fi => some fi.hi
+  | none => none
 
 def checkOneBox105 (b : BoxCert105) : Bool :=
   let e2c := (b.e.mul b.e).mul b.c
@@ -116,24 +118,26 @@ def checkOneBox105 (b : BoxCert105) : Bool :=
     b.v1.1.isPos && b.v1.2.1.isPos && b.v1.2.2.1.isPos && b.v1.2.2.2.isPos
   if !paramsOk then false
   else
-    let l0 := upperLnLam105 b.e b.c b.ua0 b.ub0 b.v0
-    let l1 := upperLnLam105 b.e b.c b.ua1 b.ub1 b.v1
-    let le2c := (lnQ e2c).lo
-    let lca := (lnQ (b.ua0.mul b.ub1)).lo
-    let lcb := (lnQ (b.ub0.mul b.ua1)).lo
-    let baseHi := l0 + l1 - 3 * le2c
-    let margin := Int.neg (SCALE_I / 100)
-    -- Compute negHUpper once per unique coordinate (2+2 = 4 instead of 8!)
-    let nhA0 := negHUpper b.xaLo
-    let nhA1 := negHUpper b.xaHi
-    let nhB0 := negHUpper b.xbLo
-    let nhB1 := negHUpper b.xbHi
-    let cA0 := mulNegXUpper b.xaLo lca + nhA0
-    let cA1 := mulNegXUpper b.xaHi lca + nhA1
-    let cB0 := mulNegXUpper b.xbLo lcb + nhB0
-    let cB1 := mulNegXUpper b.xbHi lcb + nhB1
-    let worstInner := max cA0 cA1 + max cB0 cB1
-    decide (baseHi + 14 * worstInner ≤ margin)
+    match upperLnLam105 b.e b.c b.ua0 b.ub0 b.v0,
+          upperLnLam105 b.e b.c b.ua1 b.ub1 b.v1,
+          lnQChecked e2c,
+          lnQChecked (b.ua0.mul b.ub1),
+          lnQChecked (b.ub0.mul b.ua1),
+          negHUpperChecked b.xaLo,
+          negHUpperChecked b.xaHi,
+          negHUpperChecked b.xbLo,
+          negHUpperChecked b.xbHi with
+    | some l0, some l1, some fe2c, some fca, some fcb,
+      some nhA0, some nhA1, some nhB0, some nhB1 =>
+      let baseHi := l0 + l1 - 3 * fe2c.lo
+      let margin := Int.neg (SCALE_I / 100)
+      let cA0 := mulNegXUpper b.xaLo fca.lo + nhA0
+      let cA1 := mulNegXUpper b.xaHi fca.lo + nhA1
+      let cB0 := mulNegXUpper b.xbLo fcb.lo + nhB0
+      let cB1 := mulNegXUpper b.xbHi fcb.lo + nhB1
+      let worstInner := max cA0 cA1 + max cB0 cB1
+      decide (baseHi + 14 * worstInner ≤ margin)
+    | _, _, _, _, _, _, _, _, _ => false
 
 def checkSlice105 (lo hi : Nat) : Bool :=
   ((boxes105.drop lo).take (hi - lo)).all checkOneBox105
@@ -383,7 +387,7 @@ def verifyGraphic3Path : Bool :=
 -- 5. ATSP 66/65 PURE KERNEL VERIFICATION (10 INTERVALS + STRIP + KLS GADGETS)
 -- ============================================================================
 
-def upperLnLamAtsp (e c u : Q) (v : Q × Q × Q × Q) : Int :=
+def upperLnLamAtsp (e c u : Q) (v : Q × Q × Q × Q) : Option Int :=
   let en := e.num.natAbs; let ed := e.den
   let cn := c.num.natAbs; let cd := c.den
   let un := u.num.natAbs; let ud := u.den
@@ -403,7 +407,9 @@ def upperLnLamAtsp (e c u : Q) (v : Q × Q × Q × Q) : Int :=
   let (mn01, md01) := maxRatio2 (w5.1 * v0.den) (W_SCALE * v0.num.natAbs) (w5.2.1 * v1.den) (W_SCALE * v1.num.natAbs)
   let (mn23, md23) := maxRatio2 (w5.2.2.1 * v2.den) (W_SCALE * v2.num.natAbs) (w5.2.2.2 * v3.den) (W_SCALE * v3.num.natAbs)
   let (mn, md) := maxRatio2 mn01 md01 mn23 md23
-  (lnRatio mn md).hi
+  match lnRatioChecked mn md with
+  | some fi => some fi.hi
+  | none => none
 
 def checkOneIv66 (it : IvCert66) : Bool :=
   let ec := it.e.mul it.c
@@ -411,15 +417,18 @@ def checkOneIv66 (it : IvCert66) : Bool :=
             it.u.isPos && it.v.1.isPos && it.v.2.1.isPos && it.v.2.2.1.isPos && it.v.2.2.2.isPos
   if !ok then false
   else
-    let llam := upperLnLamAtsp it.e it.c it.u it.v
-    let lec := (lnQ ec).lo
-    let lu := (lnQ it.u).lo
-    let baseHi := 2 * llam - lec
-    let margin := Int.neg (SCALE_I / 100)
-    let chkEnd (x : Q) : Bool :=
-      let inner := mulNegXUpper (x.add x) lu + negHUpper x
-      decide (baseHi + 5 * inner ≤ margin)
-    chkEnd it.xLo && chkEnd it.xHi
+    match upperLnLamAtsp it.e it.c it.u it.v,
+          lnQChecked ec,
+          lnQChecked it.u,
+          negHUpperChecked it.xLo,
+          negHUpperChecked it.xHi with
+    | some llam, some fec, some fu, some nhLo, some nhHi =>
+      let baseHi := 2 * llam - fec.lo
+      let margin := Int.neg (SCALE_I / 100)
+      let innerLo := mulNegXUpper (it.xLo.add it.xLo) fu.lo + nhLo
+      let innerHi := mulNegXUpper (it.xHi.add it.xHi) fu.lo + nhHi
+      decide (baseHi + 5 * innerLo ≤ margin ∧ baseHi + 5 * innerHi ≤ margin)
+    | _, _, _, _, _ => false
 
 def checkAtspCover66 : Bool :=
   match intervals66 with

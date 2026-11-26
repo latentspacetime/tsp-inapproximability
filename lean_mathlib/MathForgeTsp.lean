@@ -30,6 +30,7 @@ import MathForgeTsp.GraphicLift
 #print axioms MathForgeTsp.lnReduced_sound
 #print axioms MathForgeTsp.ln2_sound
 #print axioms MathForgeTsp.lnRatio_sound
+#print axioms MathForgeTsp.lnRatioChecked_sound
 #print axioms MathForgeTsp.negHUpper_sound
 #print axioms MathForgeTsp.mulNegXUpper_sound
 #print axioms MathForgeTsp.exp_ge_pow5_div_120

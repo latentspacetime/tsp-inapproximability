@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """Frozen post-freeze metadata delta verifier for arXiv release tarballs.
 
+Compatible with Python 3.9 through 3.15+.
 Enforces the sole permitted post-freeze change (updating literal fields in paper/metadata.json):
-  1. Runs frozen scripts/render_metadata.py to regenerate paper/metadata.tex.
-  2. Rebuilds the deterministic arXiv tarball from paper/.
-  3. Unpacks BOTH the frozen audited tarball and the newly rebuilt tarball in /tmp,
-     asserting that EVERY non-metadata member matches byte-for-byte (identical path & SHA-256)
-     and that archived metadata.tex matches freshly generated paper/metadata.tex.
-  4. Compiles the rebuilt tarball with TeX Live pdflatex in /tmp (multiple passes until
-     cross-references settle), renders preview PNGs via Ghostscript if available,
-     and prints both the updated release SHA-256 and the unchanged mathematical-content digest.
+  1. Authenticates the frozen audited baseline tarball AND every audited non-metadata
+     paper member directly against the frozen SHA256SUMS.txt manifest (never trusting an
+     unmanifested .frozen_audited copy or an unauthenticated live tarball).
+  2. Runs frozen scripts/render_metadata.py to regenerate paper/metadata.tex.
+  3. Rebuilds the deterministic arXiv tarball from paper/ using gzip.GzipFile(mtime=0).
+  4. Unpacks BOTH the authenticated frozen tarball and the newly rebuilt tarball in /tmp,
+     asserting that EVERY non-metadata member matches byte-for-byte against BOTH the
+     authenticated frozen tarball AND SHA256SUMS.txt, and that archived metadata.tex matches
+     freshly generated paper/metadata.tex.
+  5. Compiles the rebuilt tarball with TeX Live pdflatex in /tmp (3 passes), renders
+     preview PNGs via Ghostscript if available, and prints the updated release SHA-256
+     alongside the unchanged audited mathematical-content digest.
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
+import io
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -47,6 +53,26 @@ def detect_bundle(repo_root: Path) -> tuple[str, str]:
     raise SystemExit(f"REJECT: cannot detect bundle main .tex in {repo_root / 'paper'}")
 
 
+def load_manifest(manifest_path: Path) -> dict[str, str]:
+    if not manifest_path.is_file():
+        raise SystemExit(f"REJECT: frozen manifest not found at {manifest_path}")
+    out: dict[str, str] = {}
+    for line in manifest_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            raise SystemExit(f"REJECT: malformed SHA256SUMS line: {line!r}")
+        digest, rel = parts[0].strip(), parts[1].strip()
+        if rel.startswith("*"):
+            rel = rel[1:]
+        if rel.startswith("./"):
+            rel = rel[2:]
+        out[rel] = digest
+    return out
+
+
 def build_deterministic_tarball(paper_dir: Path, main_tex: str, dest_tar: Path) -> None:
     members = sorted(
         [
@@ -56,30 +82,39 @@ def build_deterministic_tarball(paper_dir: Path, main_tex: str, dest_tar: Path) 
         ],
         key=lambda p: p.name,
     )
-    if main_tex not in [m.name for m in members] or "proof_body.tex" not in [m.name for m in members]:
-        raise SystemExit(f"REJECT: required TeX files missing in {paper_dir}")
+    names = [m.name for m in members]
+    if main_tex not in names or "proof_body.tex" not in names or "metadata.tex" not in names:
+        raise SystemExit(f"REJECT: required TeX files missing in {paper_dir} (found {names})")
 
-    with tarfile.open(dest_tar, "w:gz", format=tarfile.GNU_FORMAT, mtime=0) as tf:
-        for m in members:
-            info = tarfile.TarInfo(name=m.name)
-            data = m.read_bytes()
-            info.size = len(data)
-            info.mtime = 0
-            info.mode = 0o644
-            info.uid = 0
-            info.gid = 0
-            info.uname = ""
-            info.gname = ""
-            with tempfile.NamedTemporaryFile() as tmp:
-                tmp.write(data)
-                tmp.flush()
-                tmp.seek(0)
-                tf.addfile(info, tmp)
+    with open(dest_tar, "wb") as raw_f:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, mtime=0) as gz:
+            with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tf:
+                for m in members:
+                    info = tarfile.TarInfo(name=m.name)
+                    data = m.read_bytes()
+                    info.size = len(data)
+                    info.mtime = 0
+                    info.mode = 0o644
+                    info.uid = 0
+                    info.gid = 0
+                    info.uname = ""
+                    info.gname = ""
+                    tf.addfile(info, io.BytesIO(data))
 
 
 def unpack_and_hash(tar_path: Path, dest_dir: Path) -> dict[str, str]:
+    dest_resolved = dest_dir.resolve()
     with tarfile.open(tar_path, "r:gz") as tf:
-        tf.extractall(dest_dir, filter="data")
+        for member in tf.getmembers():
+            if not member.isfile():
+                raise SystemExit(f"REJECT: non-regular tar member {member.name!r} in {tar_path}")
+            target = (dest_resolved / member.name).resolve()
+            if target.parent != dest_resolved or "/" in member.name or "\\" in member.name or member.name in (".", ".."):
+                raise SystemExit(f"REJECT: unsafe tar member path {member.name!r} in {tar_path}")
+        if sys.version_info >= (3, 12):
+            tf.extractall(dest_dir, filter="data")
+        else:
+            tf.extractall(dest_dir)
     hashes = {}
     for p in sorted(dest_dir.rglob("*")):
         if p.is_file():
@@ -123,18 +158,51 @@ def main() -> None:
     repo_root = Path(__file__).resolve().parent.parent
     paper_dir = repo_root / "paper"
     tar_name, main_tex = detect_bundle(repo_root)
-    frozen_tar = repo_root / "paper" / f"{tar_name}.frozen_audited"
     live_tar = repo_root / tar_name
-    if not frozen_tar.is_file():
-        frozen_tar = live_tar
-    if not frozen_tar.is_file():
-        raise SystemExit(f"REJECT: frozen audited tarball not found at {frozen_tar}")
+    init_build = "--init-build" in sys.argv
 
     # 1. Regenerate metadata.tex from metadata.json via frozen renderer
     meta_tex = render_metadata(paper_dir)
     fresh_meta_hash = sha256_file(meta_tex)
 
-    # 2. Rebuild tarball into temp first, verify delta, then write live_tar
+    if init_build:
+        with tempfile.TemporaryDirectory(prefix="release_init_") as td:
+            tdir = Path(td)
+            rebuilt_tar = tdir / tar_name
+            build_deterministic_tarball(paper_dir, main_tex, rebuilt_tar)
+            new_dir = tdir / "new_unpacked"
+            new_dir.mkdir()
+            new_hashes = unpack_and_hash(rebuilt_tar, new_dir)
+            tex_ver, pdf_path = compile_pdflatex(new_dir, main_tex)
+            shutil.copy2(rebuilt_tar, live_tar)
+            shutil.copy2(pdf_path, paper_dir / pdf_path.name)
+            print(json.dumps({
+                "status": "INIT_BUILD_OK",
+                "tex_engine": tex_ver,
+                "tarball": str(live_tar),
+                "tarball_sha256": sha256_file(live_tar),
+                "members": new_hashes,
+            }, indent=2))
+            return
+
+    # 2. Authenticate baseline tarball against frozen SHA256SUMS.txt
+    manifest = load_manifest(repo_root / "SHA256SUMS.txt")
+    if tar_name not in manifest:
+        raise SystemExit(f"REJECT: {tar_name} missing from frozen SHA256SUMS.txt")
+    expected_tar_sha = manifest[tar_name]
+
+    frozen_backup = paper_dir / f"{tar_name}.frozen_audited"
+    frozen_tar: Path | None = None
+    for cand in (frozen_backup, live_tar):
+        if cand.is_file() and sha256_file(cand) == expected_tar_sha:
+            frozen_tar = cand
+            break
+    if frozen_tar is None:
+        raise SystemExit(
+            f"REJECT: neither {frozen_backup} nor {live_tar} matches frozen SHA256SUMS.txt digest {expected_tar_sha}."
+        )
+
+    # 3. Rebuild tarball into temp first, verify byte-for-byte delta against authenticated baseline + manifest
     with tempfile.TemporaryDirectory(prefix="release_delta_") as td:
         tdir = Path(td)
         rebuilt_tar = tdir / tar_name
@@ -157,6 +225,13 @@ def main() -> None:
                 if new_hashes[name] != fresh_meta_hash:
                     raise SystemExit("REJECT: archived metadata.tex does not match freshly rendered paper/metadata.tex")
             else:
+                manifest_key = f"paper/{name}"
+                if manifest_key not in manifest:
+                    raise SystemExit(f"REJECT: non-metadata member '{manifest_key}' missing from SHA256SUMS.txt")
+                if old_hashes[name] != manifest[manifest_key]:
+                    raise SystemExit(
+                        f"REJECT: baseline tarball member '{name}' does not match SHA256SUMS.txt ({manifest[manifest_key]})"
+                    )
                 if old_hashes[name] != new_hashes[name]:
                     raise SystemExit(
                         f"REJECT: audited non-metadata member '{name}' changed! "
@@ -164,10 +239,10 @@ def main() -> None:
                     )
                 non_meta_digests[name] = new_hashes[name]
 
-        # 3. Compile rebuilt tarball cleanly in /tmp with TeX Live pdflatex
+        # 4. Compile rebuilt tarball cleanly in /tmp with TeX Live pdflatex
         tex_ver, pdf_path = compile_pdflatex(new_dir, main_tex)
 
-        # 4. Render preview PNGs if gs is available
+        # 5. Render preview PNGs if gs is available
         preview_dir = tdir / "previews"
         preview_dir.mkdir()
         gs = shutil.which("gs")
@@ -180,10 +255,9 @@ def main() -> None:
             )
             preview_pages = len(list(preview_dir.glob("page_*.png")))
 
-        # Preserve frozen_audited copy if not yet saved separately, then write live tarball
-        frozen_backup = repo_root / "paper" / f"{tar_name}.frozen_audited"
-        if not frozen_backup.is_file() and live_tar.is_file():
-            shutil.copy2(live_tar, frozen_backup)
+        # Preserve authenticated frozen baseline copy only if updating live_tar
+        if sha256_file(rebuilt_tar) != expected_tar_sha and not frozen_backup.is_file():
+            shutil.copy2(frozen_tar, frozen_backup)
         shutil.copy2(rebuilt_tar, live_tar)
         shutil.copy2(pdf_path, paper_dir / pdf_path.name)
 
@@ -192,6 +266,7 @@ def main() -> None:
             "status": "DELTA_VERIFIED_OK",
             "tex_engine": tex_ver,
             "tarball": str(live_tar),
+            "authenticated_baseline_sha256": expected_tar_sha,
             "updated_tarball_sha256": sha256_file(live_tar),
             "audited_math_content_sha256": math_digest,
             "metadata_tex_sha256": fresh_meta_hash,

@@ -2,13 +2,15 @@
 """Frozen LaTeX-escaping metadata generator (metadata.json -> metadata.tex).
 
 Accepts ONLY four literal string fields: author, affiliation, ai_disclosure, repo_url.
-Rejects any raw TeX command tokens (backslash, braces, or known TeX injection patterns)
-and strictly escapes remaining LaTeX special characters before emitting paper/metadata.tex.
+Rejects any raw TeX command tokens (backslash, braces), any ASCII/Unicode control
+characters (including form feed, tab, CR, LF, NUL, DEL), and strictly escapes
+remaining LaTeX special characters before emitting paper/metadata.tex.
 """
 from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 REQUIRED_KEYS = ("author", "affiliation", "ai_disclosure", "repo_url")
@@ -32,13 +34,16 @@ def validate_and_escape(key: str, val: object) -> str:
         raise SystemExit(f"REJECT: metadata field '{key}' must be non-empty.")
     if len(s) > 1500:
         raise SystemExit(f"REJECT: metadata field '{key}' exceeds 1500 chars.")
+    for c in val:
+        if ord(c) < 32 or ord(c) == 127 or unicodedata.category(c).startswith("C"):
+            raise SystemExit(
+                f"REJECT: metadata field '{key}' contains forbidden control character U+{ord(c):04X}."
+            )
     for ch in FORBIDDEN_CHARS:
         if ch in s:
             raise SystemExit(
                 f"REJECT: metadata field '{key}' contains forbidden TeX control character {ch!r}."
             )
-    if "\n" in s or "\r" in s:
-        raise SystemExit(f"REJECT: metadata field '{key}' must be a single-line literal string.")
     return "".join(ESCAPE_MAP.get(c, c) for c in s)
 
 

@@ -329,6 +329,7 @@ struct CertFile {
     m_half: i128,
     delta0: String,
     upper_sum: String,
+    margin: String,
     boxes: Vec<BoxCert>,
 }
 
@@ -641,8 +642,8 @@ fn main() {
     assert_eq!(cert.seg_checkers, vec![10, 9, 9]);
     assert_eq!(cert.s_contacts, 3);
     assert_eq!(cert.m_half, 14);
-    assert_eq!(cert.is_a.len(), 28);
-    assert_eq!(cert.is_a.iter().filter(|&&b| b).count(), 14);
+    assert_eq!(cert.is_a.len(), 28, "is_A length mismatch");
+    assert_eq!(cert.is_a.iter().filter(|&&b| b).count(), 14, "is_A count mismatch");
 
     let mut exp_a: Vec<bool> = Vec::with_capacity(28);
     let sets: [&[usize]; 3] = [&[0, 1, 8, 9], &[0, 1, 4, 7, 8], &[0, 1, 4, 7, 8]];
@@ -653,8 +654,10 @@ fn main() {
 
     let delta0 = Rat::parse(&cert.delta0);
     let upper_sum = Rat::parse(&cert.upper_sum);
-    assert_eq!(delta0, Rat::new(1, 100));
-    assert_eq!(upper_sum, Rat::new(25, 14));
+    let margin = Rat::parse(&cert.margin);
+    assert_eq!(delta0, Rat::new(1, 100), "delta0 mismatch");
+    assert_eq!(upper_sum, Rat::new(25, 14), "upper_sum mismatch");
+    assert_eq!(margin, Rat::new(-1, 100), "Certificate margin mismatch: expected -1/100");
     let boxes_set: HashSet<[Rat; 4]> = cert.boxes.iter().map(|b| [
         Rat::parse(&b.bounds[0]), Rat::parse(&b.bounds[1]),
         Rat::parse(&b.bounds[2]), Rat::parse(&b.bounds[3]),
@@ -682,11 +685,11 @@ fn main() {
         let v0 = [Rat::parse(&b.v0[0]), Rat::parse(&b.v0[1]), Rat::parse(&b.v0[2]), Rat::parse(&b.v0[3])];
         let v1 = [Rat::parse(&b.v1[0]), Rat::parse(&b.v1[1]), Rat::parse(&b.v1[2]), Rat::parse(&b.v1[3])];
 
-        assert!(Rat::new(0, 1).cmp_lt(e) && e.cmp_lt(Rat::new(1, 1)));
+        assert!(Rat::new(0, 1).cmp_lt(e) && e.cmp_lt(Rat::new(1, 1)), "Box {}: E out of (0,1)", bi);
         let e2c = e.mul(e).mul(c);
-        assert!(c.n > 0 && e2c.cmp_le(Rat::new(1, 1)));
-        assert!(ua0.n > 0 && ub0.n > 0 && ua1.n > 0 && ub1.n > 0);
-        for i in 0..4 { assert!(v0[i].n > 0 && v1[i].n > 0); }
+        assert!(c.n > 0 && e2c.cmp_le(Rat::new(1, 1)), "Box {}: E^2*C > 1 or C <= 0", bi);
+        assert!(ua0.n > 0 && ub0.n > 0 && ua1.n > 0 && ub1.n > 0, "Box {}: non-positive U", bi);
+        for i in 0..4 { assert!(v0[i].n > 0 && v1[i].n > 0, "Box {}: non-positive v0/v1 entry", bi); }
 
         let l_lam0_hi = exact_upper_ln_lam(&cert.seg_checkers, &cert.is_a, e, c, ua0, ub0, &v0, ln2);
         let l_lam1_hi = exact_upper_ln_lam(&cert.seg_checkers, &cert.is_a, e, c, ua1, ub1, &v1, ln2);
