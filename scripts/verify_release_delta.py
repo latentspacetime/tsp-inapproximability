@@ -87,7 +87,7 @@ def build_deterministic_tarball(paper_dir: Path, main_tex: str, dest_tar: Path) 
         raise SystemExit(f"REJECT: required TeX files missing in {paper_dir} (found {names})")
 
     with open(dest_tar, "wb") as raw_f:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, mtime=0) as gz:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, compresslevel=9, mtime=0) as gz:
             with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tf:
                 for m in members:
                     info = tarfile.TarInfo(name=m.name)
@@ -255,9 +255,10 @@ def main() -> None:
             )
             preview_pages = len(list(preview_dir.glob("page_*.png")))
 
-        # Preserve authenticated frozen baseline copy only if updating live_tar
-        if sha256_file(rebuilt_tar) != expected_tar_sha and not frozen_backup.is_file():
-            shutil.copy2(frozen_tar, frozen_backup)
+        # Preserve authenticated frozen baseline copy before replacing live_tar (overwriting any stale backup)
+        if sha256_file(rebuilt_tar) != expected_tar_sha:
+            if not (frozen_backup.is_file() and sha256_file(frozen_backup) == expected_tar_sha):
+                shutil.copy2(frozen_tar, frozen_backup)
         shutil.copy2(rebuilt_tar, live_tar)
         shutil.copy2(pdf_path, paper_dir / pdf_path.name)
 

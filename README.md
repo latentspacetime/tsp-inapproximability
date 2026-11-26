@@ -23,10 +23,10 @@ chmod +x verify_all.sh
 | Metric `105/104` + Graphic `241/240` (Rust) | `cd verifiers/rust/tsp_105_104 && cargo build --release --locked --offline && ./target/release/verify_tsp_105_104 ../../../certificates/cert_tsp_105_104.json` | Checked `u128`/`i128` directed rounding (`overflow-checks = true`, `rustc 1.96.0`) | N/A | Build `~8 s`; Run `~30 ms` |
 | ATSP `66/65` + KLS `G^{3A}` (Python) | `python3 -I -O verifiers/python/verify_atsp_66_65_exact.py certificates/cert_atsp_66_65.json && python3 -I -O verifiers/python/verify_kls_g3a_exact.py` | Pure Python `fractions.Fraction` | Supported (`-I -O`) | `~12 ms` + `~20 ms` |
 | ATSP `66/65` (Rust) | `cd verifiers/rust/atsp_66_65 && cargo build --release --locked --offline && ./target/release/verify_atsp_66_65 ../../../certificates/cert_atsp_66_65.json` | Checked `u128`/`i128` directed rounding (`overflow-checks = true`, `rustc 1.96.0`) | N/A | Build `~6 s`; Run `~1 ms` |
-| JSON == Lean equality check | `python3 -I -O scripts/check_json_lean_eq.py` | Exact `fractions.Fraction` comparison (`1296` Metric + `90` ATSP rationals) | Supported (`-I -O`) | `< 0.1 s` |
+| JSON == Lean named-field check | `python3 -I -O scripts/check_json_lean_eq.py` | Lean 4 kernel `by decide` on named struct fields (`1296` Metric + `90` ATSP rationals) | Supported (`-I -O`) | `~1.5 s` |
 | Lean 4 zero-dependency certificates | `cd lean_kernel && lake clean TspPhase3 && lake build` | Lean `v4.14.0` pure kernel `by decide` (zero axioms on bundles) | N/A | `~42 s` |
 | Lean 4 + Mathlib proofs (`62` thms) | `cd lean_mathlib && lake clean MathForgeTsp && lake build` | Lean `v4.14.0` + Mathlib `v4.14.0` (standard Lean axioms only) | N/A | `~43 s` |
-| Negative trap suite (`22` traps + `2` controls) | `python3 -I -O negative_traps/run_tsp_negative_traps.py` | Python + Rust + Lean kernel + Lean Mathlib | Supported (`-I -O`) | `~25 s` |
+| Negative trap suite (`26` traps + `2` controls) | `python3 -I -O negative_traps/run_tsp_negative_traps.py` | Python + Rust + Lean kernel + Lean Mathlib | Supported (`-I -O`) | `~28 s` |
 | Post-freeze metadata delta check | `python3 scripts/verify_release_delta.py` | `render_metadata.py` + TeX Live `pdflatex` 3-pass compile | Supported | `~3 s` |
 
 ## Formalization Scope

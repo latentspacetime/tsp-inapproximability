@@ -27,7 +27,7 @@ echo "=== [4/6] Lean 4 zero-dependency finite-certificate build (lean_kernel/) =
 echo "=== [5/6] Lean 4 + Mathlib formalization cold build (lean_mathlib/, Mathlib cache preserved) ==="
 (cd "$REPO_ROOT/lean_mathlib" && lake clean MathForgeTsp && lake build)
 
-echo "=== [6/6] Negative trap and mutation suite (22 traps + 2 controls) ==="
+echo "=== [6/6] Negative trap and mutation suite (26 traps + 2 controls) ==="
 python3 -I -O "$REPO_ROOT/negative_traps/run_tsp_negative_traps.py"
 
 echo "ALL TSP VERIFICATION CHECKS PASSED!"

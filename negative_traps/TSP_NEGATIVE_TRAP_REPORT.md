@@ -1,10 +1,10 @@
-# TSP Bundle Negative Trap and Mutation Matrix (25 Traps + 2 Clean Controls)
+# TSP Bundle Negative Trap and Mutation Matrix (26 Traps + 2 Clean Controls)
 
-**Overall Result:** `ALL 25 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED`
+**Overall Result:** `ALL 26 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED`
 
 | Case | Trap Class | Mutation | Primary (`Python -I -O` / `Lean 4`) rc | Primary Diagnostic | Secondary (`Rust`) rc | Secondary Diagnostic | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `CONTROL_105_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 5 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 1407 ms!` | `0` | `ALL 5 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 30 ms!` | **PASS** |
+| `CONTROL_105_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 5 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 1406 ms!` | `0` | `ALL 5 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 30 ms!` | **PASS** |
 | `CONTROL_66_clean` | Clean Control | Unmodified certificate (expected PASS) | `0` | `ALL 4 CHECKS PASSED 100% IN EXACT RATIONAL ARITHMETIC in 11 ms!` | `0` | `ALL 4 CHECKS PASSED IN CHECKED-i128 DIRECTED-ROUNDING ARITHMETIC in 1 ms!` | **PASS** |
 | `T1_drop_box` | Claim-Binding/Coverage | Drop box 0 (quadtree coverage gap) | `1` | `RuntimeError: VERIFICATION FAILED: Uncovered dyadic box at depth 12: (Fraction(7, 8), Frac` | `101` | `Uncovered dyadic box at depth 12` | **REJECTED (OK)** |
 | `T2_corrupt_UA0` | Arithmetic-Soundness | Corrupt box 10 UA0 = 99/1 (Phi > -1/100) | `1` | `RuntimeError: VERIFICATION FAILED: Box 10 corner (1/2,7/8) failed: phi_hi > -1/100` | `101` | `Box 10 failed: phi_hi = 24942392714673042` | **REJECTED (OK)** |
@@ -24,8 +24,9 @@
 | `L2_mut_g3a_arc` | Arithmetic-Soundness | Drop KLS G^{3A}_j arc zl->e1 | `1` | `RuntimeError: VERIFICATION FAILED: Missing cost-(10+lam) witness for sat (0, 1, 0)!` | — | `N/A` | **REJECTED (OK)** |
 | `L4_mut_loose_honesty` | Arithmetic-Soundness | Mutate ATSP checker to KLS loose honesty at w_match=3 | `1` | `RuntimeError: VERIFICATION FAILED: Checker soundness failed: cr=2 < req=3` | — | `N/A` | **REJECTED (OK)** |
 | `L5_mut_wmatch4` | Arithmetic-Soundness | Mutate ATSP checker to w_match=4 (fails on honest (1,1)) | `1` | `RuntimeError: VERIFICATION FAILED: Checker soundness failed: cr=3 < req=4` | — | `N/A` | **REJECTED (OK)** |
-| `L6_mut_nagda_gadget` | Arithmetic-Soundness | Drop one Nagda gadget unforced edge | `1` | `RuntimeError: VERIFICATION FAILED: Expected 936 labeled tours, got 264` | — | `N/A` | **REJECTED (OK)** |
+| `L6_mut_nagda_gadget` | Claim-Binding/Coverage | Drop one Nagda gadget unforced edge (enumeration coverage) | `1` | `RuntimeError: VERIFICATION FAILED: Expected 936 labeled tours, got 264` | — | `N/A` | **REJECTED (OK)** |
 | `L8_mut_automaton_state2` | Arithmetic-Soundness | Remove Lever 1A state-2 forcing (w[2]->w[1]) | `1` | `RuntimeError: VERIFICATION FAILED: Box 2 corner (3/4,3/4) failed: phi_hi > -1/100` | — | `N/A` | **REJECTED (OK)** |
+| `J1_swap_lean_fields` | Claim-Binding/Schema | Swap ua0 and ub0 in JSON vs named Lean fields (Lean kernel check) | `1` | `is false` | — | `N/A` | **REJECTED (OK)** |
 | `L3_lean_kernel_box27` | Arithmetic-Soundness | Lean kernel rejects Metric box 27 v0[1]=51/50 | `1` | `<stdin>:4:52: error: tactic 'decide' proved that the proposition` | — | `N/A` | **REJECTED (OK)** |
 | `L7_lean_kernel_atsp5` | Arithmetic-Soundness | Lean kernel rejects ATSP interval 5 U=50/1 | `1` | `<stdin>:4:50: error: tactic 'decide' proved that the proposition` | — | `N/A` | **REJECTED (OK)** |
 | `L9_lean_kernel_log_range` | Arithmetic-Soundness | Lean kernel rejects out-of-range weights 2^100 (rangeControl) | `1` | `<stdin>:7:64: error: tactic 'decide' proved that the proposition` | — | `N/A` | **REJECTED (OK)** |

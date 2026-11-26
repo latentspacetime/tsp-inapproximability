@@ -151,12 +151,23 @@ def main() -> None:
             ("L5_mut_wmatch4", "Arithmetic-Soundness", "Mutate ATSP checker to w_match=4 (fails on honest (1,1))",
              f"p = {str(PY_66)!r}\nsrc = open(p).read()\nsrc_mut = src.replace('req = 0 if a != c else 3', 'req = 0 if a != c else 4')\nif src_mut == src: raise SystemExit('no mutation')\nns = {{'__name__': 'mut', '__file__': p}}\nexec(src_mut, ns)\nns['verify_checker_and_ratio']()\n",
              r"Checker soundness failed"),
-            ("L6_mut_nagda_gadget", "Arithmetic-Soundness", "Drop one Nagda gadget unforced edge",
+            ("L6_mut_nagda_gadget", "Claim-Binding/Coverage", "Drop one Nagda gadget unforced edge (enumeration coverage)",
              f"p = {str(PY_105)!r}\nsrc = open(p).read()\nsrc_mut = src.replace('unforced = [(4, 5), (5, 6), (6, 7), (7, 4)]', 'unforced = [(4, 5), (5, 6), (6, 7)]')\nif src_mut == src: raise SystemExit('no mutation')\nns = {{'__name__': 'mut', '__file__': p}}\nexec(src_mut, ns)\nns['verify_gadget_and_graphic_lift']()\n",
-             r"VERIFICATION FAILED"),
+             r"Expected 936 labeled tours, got 264"),
             ("L8_mut_automaton_state2", "Arithmetic-Soundness", "Remove Lever 1A state-2 forcing (w[2]->w[1])",
              f"import sys\np = {str(PY_105)!r}\nsrc = open(p).read()\nsrc_mut = src.replace('w[0] + EU * w[2],', 'w[0] + EU * w[1],')\nif src_mut == src: raise SystemExit('no mutation')\nsys.argv = [p, {str(CERT_105)!r}]\nns = {{'__name__': 'mut', '__file__': p}}\nexec(src_mut, ns)\nns['main']()\n",
-             r"VERIFICATION FAILED"),
+             r"Box 2 corner \(3/4,3/4\) failed: phi_hi > -1/100"),
+            ("J1_swap_lean_fields", "Claim-Binding/Schema", "Swap ua0 and ub0 in JSON vs named Lean fields (Lean kernel check)",
+             f"import copy, json, os, subprocess, sys\nfrom pathlib import Path\n"
+             f"sys.path.insert(0, {str(REPO / 'scripts')!r})\nimport check_json_lean_eq as m\n"
+             f"j105 = json.loads(Path({str(CERT_105)!r}).read_text())\n"
+             f"j66 = json.loads(Path({str(CERT_66)!r}).read_text())\n"
+             f"j105['boxes'][0]['UA0'], j105['boxes'][0]['UB0'] = j105['boxes'][0]['UB0'], j105['boxes'][0]['UA0']\n"
+             f"src = m.build_lean_check_source(j105, j66)\n"
+             f"env = os.environ.copy(); env['PATH'] = str(Path.home() / '.elan/bin') + ':' + env.get('PATH', '')\n"
+             f"p = subprocess.run(['lake', 'env', 'lean', '--stdin'], cwd={str(LEAN_KERNEL)!r}, input=src, env=env, capture_output=True, text=True)\n"
+             f"print(p.stdout + p.stderr)\nsys.exit(p.returncode)\n",
+             r"tactic 'decide' proved that the proposition"),
         ]
         for tid, cat, desc, code, rx in py_muts:
             rc, out = run_cmd([sys.executable, "-I", "-O", "-c", code])
@@ -191,9 +202,9 @@ def main() -> None:
             rows.append((tid, cat, desc, rc, msg, -1, "N/A", "REJECTED (OK)" if ok else "UNEXPECTED!"))
 
     lines = [
-        "# TSP Bundle Negative Trap and Mutation Matrix (25 Traps + 2 Clean Controls)",
+        "# TSP Bundle Negative Trap and Mutation Matrix (26 Traps + 2 Clean Controls)",
         "",
-        f"**Overall Result:** `{'ALL 25 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED' if all_ok else 'FAILURE DETECTED'}`",
+        f"**Overall Result:** `{'ALL 26 TRAPS REJECTED WITH EXPECTED DIAGNOSTICS + 2/2 CLEAN CONTROLS PASSED' if all_ok else 'FAILURE DETECTED'}`",
         "",
         "| Case | Trap Class | Mutation | Primary (`Python -I -O` / `Lean 4`) rc | Primary Diagnostic | Secondary (`Rust`) rc | Secondary Diagnostic | Verdict |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
