@@ -7,6 +7,8 @@ Machine-checked certificates, offline-reproducible Python and Rust verifiers, Le
 - **Unrestricted Graphic TSP:** `241/240 - delta` (vs. published `2639/2634` via `(1,2)`-TSP universal hub `arXiv:2611.09421v1` and `535/534` Karpinski–Schmied 2015, `+119.5%` excess; and `+5.83%` vs. our derived `255/254` hub-repaired lift of Nagda et al. at `tau = 10`).
 - **Specified-Endpoint Metric Path TSP:** `105/104 - delta` (three-line vertex-duplication corollary).
 
+**Manuscript PDF:** [paper/paper_tsp.pdf](paper/paper_tsp.pdf) | **arXiv Source Tarball:** [arxiv_tsp.tar.gz](arxiv_tsp.tar.gz)
+
 ## Quick Verification
 
 Run the complete offline verification pipeline:
